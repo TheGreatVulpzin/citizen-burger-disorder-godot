@@ -7,7 +7,7 @@ All rights to the original game remain with Nick Blackburn / Kritz.
 
 **Play it:** download the `.exe` for Windows from the
 [latest release](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest);
-nothing to install.
+nothing to install. What is new: [CHANGELOG.md](CHANGELOG.md).
 
 ## Layout
 
@@ -49,6 +49,7 @@ nothing to install.
   - [x] Customers without a table leave after 90 s at the door, and a full queue does not keep out a group a table is free for (in the original, six people waiting for a big table shut the restaurant); passers-by no longer count towards the limit of 20 customers
   - [x] With the pause menu open, keys and clicks no longer move the player, the hands or the extinguisher
   - [x] The sun crosses the sky with the hours, from one end of the street to the other, and the light and shadows with it (in the original the light always came from straight above and the sun was painted on the sky)
+  - [x] A mirror over the sink, where one sees one's own body too (`Mirror`), and soap bubbles as long as a hand is in the water
   - [x] Who falls off the edge of the level is back in the kitchen, with what they hold
   - [x] Whiteboard on the kitchen wall (the original had one, never placed or usable): four pens, an eraser, and the camera comes up to it while drawing (`Whiteboard`)
 - [x] Phase 7 — multiplayer, last so everything else is done first (Unity legacy networking → Godot high-level multiplayer, direct IP)
@@ -147,7 +148,7 @@ values stay available through `field("unityFieldName")`. After adding a new
 port, re-run the converter.
 
 Headless checks: `godot --headless --path godot --script res://tools/check_scenes.gd`
-and `res://tools/test_cooking.gd`, `res://tools/test_burger.gd`, `res://tools/test_npc.gd`, `res://tools/test_crowd.gd`, `res://tools/test_group.gd`, `res://tools/test_seating.gd`, `res://tools/test_time_of_day.gd`, `res://tools/test_rats.gd`, `res://tools/test_rat_paths.gd`, `res://tools/test_rat_floor.gd` (`-- <scenario> ...` for some of them), `res://tools/test_fire.gd`, `res://tools/test_sizzle.gd`, `res://tools/test_delivery.gd`, `res://tools/test_arm_fire.gd`, `res://tools/test_debug.gd`, `res://tools/test_options.gd`, `res://tools/test_nav_walls.gd`, `res://tools/test_table_traffic.gd`, `res://tools/test_population.gd`, `res://tools/test_door.gd`, `res://tools/test_drawing.gd`, `res://tools/test_whiteboard.gd`, `res://tools/test_player.gd`, `res://tools/test_net.gd` (`-- parts`, `see`, `three`, `eight`, `kick`, `leave` or `end`), `res://tools/test_net_things.gd` (`-- carry`, `make` or `bad`), `res://tools/test_net_kitchen.gd` (`-- cook` or `order`), `res://tools/test_net_people.gd` (`-- eat` or `rats`), `res://tools/test_net_fire.gd` (`-- burn` or `water`), `res://tools/test_net_drawing.gd` (`-- pad`, `board`, `pens`, `bad` or `bad_stall`) and `res://tools/test_net_chat.gd` (`-- talk`), each also over a simulated bad connection with `bad` or `awful` after the name; these start more games by themselves to play with (`net_test.gd`).
+and `res://tools/test_cooking.gd`, `res://tools/test_burger.gd`, `res://tools/test_npc.gd`, `res://tools/test_crowd.gd`, `res://tools/test_group.gd`, `res://tools/test_seating.gd`, `res://tools/test_time_of_day.gd`, `res://tools/test_rats.gd`, `res://tools/test_rat_paths.gd`, `res://tools/test_rat_floor.gd` (`-- <scenario> ...` for some of them), `res://tools/test_fire.gd`, `res://tools/test_sizzle.gd`, `res://tools/test_delivery.gd`, `res://tools/test_arm_fire.gd`, `res://tools/test_debug.gd`, `res://tools/test_options.gd`, `res://tools/test_nav_walls.gd`, `res://tools/test_table_traffic.gd`, `res://tools/test_population.gd`, `res://tools/test_door.gd`, `res://tools/test_drawing.gd`, `res://tools/test_whiteboard.gd`, `res://tools/test_sink.gd`, `res://tools/test_player.gd`, `res://tools/test_net.gd` (`-- parts`, `see`, `three`, `eight`, `kick`, `leave` or `end`), `res://tools/test_net_things.gd` (`-- carry`, `make` or `bad`), `res://tools/test_net_kitchen.gd` (`-- cook` or `order`), `res://tools/test_net_people.gd` (`-- eat` or `rats`), `res://tools/test_net_fire.gd` (`-- burn` or `water`), `res://tools/test_net_drawing.gd` (`-- pad`, `board`, `pens`, `bad` or `bad_stall`) and `res://tools/test_net_chat.gd` (`-- talk`), each also over a simulated bad connection with `bad` or `awful` after the name; these start more games by themselves to play with (`net_test.gd`).
 
 Rebake the NPC and rat navigation meshes after changing the level (headless, about 2 s): `godot --headless --path godot --script res://tools/bake_navmesh.gd`. See them from above (windowed): `godot --path godot --script res://tools/watch_navmesh.gd -- <screenshot dir>`.
 

@@ -27,6 +27,7 @@ func _ready() -> void:
 		start_npc_spawners(level)
 	place_notepad(level)
 	place_whiteboard(level)
+	place_mirror(level)
 	add_child(PauseMenu.new())
 	add_child(NavView.new())
 	notices = Notices.new()
@@ -120,6 +121,16 @@ static func place_whiteboard(world: Node) -> Whiteboard:
 	world.add_child(board)
 	board.global_position = WHITEBOARD_SPOT
 	return board
+
+
+## Over the tap of the sink.
+const MIRROR_SPOT := Vector3(-51.07, 6.68, 1.44)
+
+static func place_mirror(world: Node) -> Mirror:
+	var mirror := Mirror.new()
+	world.add_child(mirror)
+	mirror.global_transform = Transform3D(Basis(Vector3.UP, PI / 2.0), MIRROR_SPOT)
+	return mirror
 
 
 ## SpawnPlayer enabled every "Spawner" on the server; this game is the server.

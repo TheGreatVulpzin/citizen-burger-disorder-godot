@@ -95,6 +95,7 @@ func _ready() -> void:
 	_eraser_home = _eraser.transform
 
 	_camera = Camera3D.new()
+	_camera.cull_mask &= ~Mirror.ONLY_IN_MIRRORS
 	add_child(_camera)
 	_hint = HintLine.new()
 	add_child(_hint)

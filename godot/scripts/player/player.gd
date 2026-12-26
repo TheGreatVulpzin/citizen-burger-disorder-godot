@@ -57,6 +57,7 @@ func _ready() -> void:
 		add_child(tag)
 		tag.write(username)
 		return
+	_show_in_mirrors()
 	camera.current = true
 	camera.fov = base_fov
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -73,6 +74,23 @@ func _put_on_skin() -> void:
 	# over it right after, so nobody ever saw it mirrored.)
 	if skin.is_valid_filename() and ResourceLoader.exists(SKIN % skin):
 		($Body as MeshInstance3D).set_surface_override_material(0, load(SKIN % skin))
+
+
+## One does not see one's own body (it is in the way of the eyes), but for its
+## shadow and in the mirror.
+func _show_in_mirrors() -> void:
+	var seen := $Body.duplicate() as MeshInstance3D
+	seen.name = "Reflection"
+	seen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(seen)
+	var tag := (load(NAME_TAG) as PackedScene).instantiate() as NameTag
+	seen.add_child(tag)
+	tag.global_transform = global_transform  # (the body is stretched)
+	tag.write(username if username != "" else "Cook")
+	(tag.get_node("Overhead") as Node3D).visible = false
+	for part: GeometryInstance3D in [seen] + seen.find_children("*", "GeometryInstance3D", true, false):
+		part.layers = Mirror.ONLY_IN_MIRRORS
+	camera.cull_mask &= ~Mirror.ONLY_IN_MIRRORS
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -1,15 +1,20 @@
 extends UnityComponent
 ## Port of Sink.cs: spawns soap bubbles on whatever enters the water and
-## slowly washes dirty plates that stay in it.
+## slowly washes dirty plates that stay in it. A player's hand makes bubbles
+## as long as it is in the water (in the original it made none).
 
 const BUBBLES := "res://assets/Resources/prefabs/dishwashing/bubbles.tscn"
 const WASH_SPEED := 0.1  ## dirt removed per second
 const BUBBLE_MATERIAL := "res://assets/Material/SoapBubble.tres"
 ## Bubbles prefab: the emitter runs for DestroyAfterTime.existForDuration.
 const BUBBLES_EMIT_FOR := 4.0
+const HAND_BUBBLES := 20  ## at a time
+const HAND_REACH := 0.25  ## from the middle of the hand to where it gets wet
 
 var _area: Area3D
 var _bubbles: PackedScene
+var _water := AABB()
+var _hands := {}  ## instance id of an arm -> the bubbles its hand makes
 
 
 func _ready() -> void:
@@ -19,6 +24,9 @@ func _ready() -> void:
 		return
 	if ResourceLoader.exists(BUBBLES):
 		_bubbles = load(BUBBLES)
+	for shape: CollisionShape3D in _area.find_children("*", "CollisionShape3D", false):
+		var size := (shape.shape as BoxShape3D).size
+		_water = shape.global_transform * AABB(size * -0.5, size)
 	_area.body_entered.connect(_on_body_entered)
 	_area.area_entered.connect(_on_area_entered)
 
@@ -32,12 +40,42 @@ func notices_for_show() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_bubble_hands()
 	if Net.is_guest():
 		return
 	for b in _area.get_overlapping_bodies():
 		var plate := Plate.of(b)
 		if plate and plate.get_dirt() > 0.0:
 			plate.set_dirt(plate.get_dirt() - delta * WASH_SPEED)
+
+
+## (In every game by itself, for everybody's hands.)
+func _bubble_hands() -> void:
+	for player: Player in get_tree().get_nodes_in_group("Player"):
+		for arm: PlayerArm in [player.left_arm, player.right_arm]:
+			var at := arm.hand.global_position
+			var is_wet := arm.visible and _water.grow(HAND_REACH).has_point(at)
+			var id := arm.get_instance_id()
+			if is_wet:
+				if not _hands.has(id):
+					_hands[id] = _make_hand_bubbles()
+				_hands[id].global_position = Vector3(at.x, _water.end.y, at.z)
+			if _hands.has(id) and _hands[id].emitting != is_wet:
+				_hands[id].emitting = is_wet  # (the last ones still rise and fade)
+	for id: int in _hands.keys():
+		if not is_instance_id_valid(id):
+			_hands[id].queue_free()
+			_hands.erase(id)
+
+
+func _make_hand_bubbles() -> CPUParticles3D:
+	var bubbles := make_bubbles()
+	bubbles.amount = HAND_BUBBLES
+	bubbles.local_coords = false  # (they stay behind when the hand moves on)
+	bubbles.emission_box_extents = Vector3(0.6, 0.05, 0.6)
+	bubbles.emitting = false
+	add_child(bubbles)
+	return bubbles
 
 
 func _on_body_entered(b: Node3D) -> void:
