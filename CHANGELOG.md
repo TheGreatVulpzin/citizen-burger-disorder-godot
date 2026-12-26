@@ -2,11 +2,10 @@
 
 *(English below.)*
 
-## Próxima versão
+## 0.8.0 (26/12/2026)
 
-Ainda não está no `.exe` para baixar. Quando sair, **todos que jogam juntos
-precisam baixar a versão nova**: ela não entra em partidas da 0.7.0, nem a
-0.7.0 nas dela.
+**Todos que jogam juntos precisam baixar esta versão**: ela não entra em
+partidas da 0.7.0, nem a 0.7.0 nas dela.
 
 ### Novidades
 
@@ -43,11 +42,10 @@ A primeira versão para baixar: o jogo inteiro, sozinho ou com até 4 jogadores.
 
 # Update log
 
-## Next version
+## 0.8.0 (2026-12-26)
 
-Not in the `.exe` to download yet. Once it is out, **everybody who plays
-together has to download the new version**: it cannot join games of 0.7.0, nor
-0.7.0 its games.
+**Everybody who plays together has to download this version**: it cannot join
+games of 0.7.0, nor 0.7.0 its games.
 
 ### New
 
