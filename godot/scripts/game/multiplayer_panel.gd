@@ -1,7 +1,8 @@
 class_name MultiplayerPanel
 extends VBoxContainer
 ## The Multiplayer page of the main menu: host a game, or join a friend's by
-## address (the Create page and the server list of menu.cs).
+## address (the Create page and the server list of menu.cs). Who hosts chooses
+## how many may play.
 
 signal closed
 signal entered  ## hosting, or let into somebody's game
@@ -11,6 +12,8 @@ var username := ""
 var _address: LineEdit
 var _port: LineEdit
 var _host: Button
+var _room: HSlider
+var _room_label: Label
 var _join: Button
 var _status: Label
 
@@ -20,6 +23,10 @@ func _init() -> void:
 	_host = UIStyle.button("Host a Game", 460)
 	_host.pressed.connect(_on_host)
 	add_child(_host)
+	var room_row := UIStyle.slider_row(Net.LEAST_ROOM, Net.MOST_ROOM, func(v): _room_label.text = "Up to %d players" % v)
+	_room_label = room_row.get_child(0)
+	_room = room_row.get_child(1)
+	add_child(room_row)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -67,6 +74,7 @@ func open(status := "") -> void:
 	GameSettings.ensure_loaded()
 	_address.text = GameSettings.address
 	_port.text = str(GameSettings.port)
+	_room.value = GameSettings.room
 	_status.text = status
 	_set_busy(false)
 	visible = true
@@ -78,7 +86,7 @@ func open(status := "") -> void:
 
 func _on_host() -> void:
 	_save()
-	var problem := Net.of(get_tree()).host(username, GameSettings.port)
+	var problem := Net.of(get_tree()).host(username, GameSettings.port, "*", GameSettings.room)
 	if problem != "":
 		_status.text = problem
 	else:
@@ -110,6 +118,7 @@ func _save() -> void:
 	var port := _port.text.to_int()
 	GameSettings.port = port if port >= 1 and port <= 65535 else Net.PORT
 	_port.text = str(GameSettings.port)
+	GameSettings.room = int(_room.value)
 	GameSettings.address = _address.text.strip_edges()
 	GameSettings.save_settings()
 
@@ -117,5 +126,6 @@ func _save() -> void:
 func _set_busy(on: bool) -> void:
 	for control in [_host, _join]:
 		control.disabled = on
+	_room.editable = not on
 	for edit in [_address, _port]:
 		edit.editable = not on

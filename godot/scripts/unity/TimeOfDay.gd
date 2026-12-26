@@ -11,6 +11,11 @@ extends UnityComponent
 ##
 ## It also puts up the sky: the "Skybox" of the original's Main Camera
 ## (Sunny2: blue with clouds), which the converter does not translate.
+##
+## The sun goes across that sky, from one end of the street to the other: it
+## rises just before opening, is highest around 13:00 and sets when it has got
+## dark. The light with the shadows comes from it. (In the original that light
+## always came from straight above, and the sun was painted on the sky.)
 
 const START_HOUR := 8.0
 const END_HOUR := 22.0
@@ -20,6 +25,12 @@ const MAY_DIFFER := 0.5  ## seconds a guest's clock may be off
 const NIGHT_AMBIENT := Color(0.05, 0.05, 0.05)
 const NIGHT_LIGHT_FLOOR := 0.25
 const NIGHT_SKY_FLOOR := 0.12
+const SUNRISE := 7.5
+const SUNSET := 19.0
+const SUN_TILT := 25.0  ## degrees at noon from straight up, towards the street
+const LOWEST_LIGHT := 0.2  ## the light does not come in flatter than this (height of 1)
+const LOW_SUN := Color(1.0, 0.6, 0.32)
+const HIGH_SUN := Color(1.0, 0.98, 0.9)
 const SKY_SHADER := "res://scripts/game/cloudy_sky.gdshader"
 const SKY_PICTURE := "res://assets/Texture2D/Sunny2_%s.png"
 const SKY_SIDES: Array[String] = ["front", "back", "left", "right", "up", "down"]
@@ -36,6 +47,9 @@ var _env: Environment
 var _day_ambient := Color.WHITE
 var _lights: Array[DirectionalLight3D] = []
 var _light_energy: Array[float] = []
+var _sun: DirectionalLight3D  ## the one with shadows
+var _sun_color := Color.WHITE
+var _sky: ShaderMaterial
 var _clock: Label
 
 
@@ -66,6 +80,9 @@ func _ready() -> void:
 	for l in root.find_children("*", "DirectionalLight3D", true, false):
 		_lights.append(l)
 		_light_energy.append((l as DirectionalLight3D).light_energy)
+		if _sun == null and l.shadow_enabled:
+			_sun = l
+			_sun_color = l.light_color
 	_make_clock()
 	_apply()
 
@@ -90,12 +107,12 @@ func _process(delta: float) -> void:
 
 
 func _put_up_sky() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load(SKY_SHADER)
+	_sky = ShaderMaterial.new()
+	_sky.shader = load(SKY_SHADER)
 	for side in SKY_SIDES:
-		mat.set_shader_parameter(side, load(SKY_PICTURE % side))
+		_sky.set_shader_parameter(side, load(SKY_PICTURE % side))
 	var sky := Sky.new()
-	sky.sky_material = mat
+	sky.sky_material = _sky
 	sky.radiance_size = Sky.RADIANCE_SIZE_32  # only looked at, never reflected
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
@@ -111,6 +128,26 @@ static func daylight(hours: float) -> float:
 	if hours > 12.0:
 		return 1.0 - clampf((hours - 16.0) / 3.0, 0.0, 1.0)
 	return clampf((hours - 8.0) / 2.0, 0.0, 1.0)
+
+
+## Where the sun is, seen from the restaurant (length 1; under the horizon at night).
+static func sun_direction(hours: float) -> Vector3:
+	var way := PI * (hours - SUNRISE) / (SUNSET - SUNRISE)
+	var tilt := deg_to_rad(SUN_TILT)
+	return Vector3(cos(way), sin(way) * cos(tilt), -sin(way) * sin(tilt))
+
+
+## Where the light with the shadows comes from: the sun, and once that has set
+## (when there is next to no light) from above, as in the original.
+static func light_direction(hours: float) -> Vector3:
+	var sun := sun_direction(hours)
+	sun.y = maxf(sun.y, LOWEST_LIGHT)
+	return sun.normalized().slerp(Vector3.UP, _night(hours))
+
+
+## 0 until the sun sets, 1 soon after.
+static func _night(hours: float) -> float:
+	return smoothstep(SUNSET, SUNSET + 1.0, hours)
 
 
 ## SpawnNPC: how busy the restaurant is at this hour.
@@ -133,8 +170,22 @@ func _apply() -> void:
 	for i in _lights.size():
 		if is_instance_valid(_lights[i]):
 			_lights[i].light_energy = _light_energy[i] * lerpf(NIGHT_LIGHT_FLOOR, 1.0, d)
+	_move_sun()
 	if _clock:
 		_clock.text = clock_text(current_time)
+
+
+func _move_sun() -> void:
+	var height := sun_direction(current_time).y
+	var redness := 1.0 - smoothstep(0.1, 0.6, height)
+	if is_instance_valid(_sun):
+		_sun.global_basis = Basis.looking_at(-light_direction(current_time), Vector3.BACK)
+		_sun.light_color = _sun_color.lerp(_sun_color * LOW_SUN, redness * (1.0 - _night(current_time)))
+	if _sky:
+		_sky.set_shader_parameter("sun", sun_direction(current_time))
+		# (The sky is dimmed in the evening, the sun on it is not.)
+		var color := HIGH_SUN.lerp(LOW_SUN, redness) / _env.background_energy_multiplier
+		_sky.set_shader_parameter("sun_color", Vector3(color.r, color.g, color.b))
 
 
 ## The original printed "Time of day: 12.3" with OnGUI; a small clock in the

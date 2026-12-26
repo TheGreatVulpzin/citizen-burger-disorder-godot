@@ -68,6 +68,7 @@ func _on_body_exited(b: Node3D) -> void:
 func _play_at(pos: Vector3) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _sound
+	p.bus = &"Sounds"
 	spawn_in_world(p)
 	p.global_position = pos
 	p.finished.connect(p.queue_free)

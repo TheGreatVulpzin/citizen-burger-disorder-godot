@@ -36,7 +36,7 @@ nothing to install.
   - [x] Flames follow what burns; many fires together start a big fire with smoke (`FireAnimate`, `FollowGameObject`)
   - [x] Fire extinguisher: hold it in one hand, press the other hand's grab button to spray (`FireInputController`); the sink also puts fires out
 - [x] Phase 5 — menus & UI (Unity `OnGUI` → Godot Control nodes)
-  - [x] Main menu (username, Play, Options, Quit) over the original menu scene and music, with its camera fly-through (`MovementAnimation`); pause menu (Resume, Options, Quit to Main Menu); options: mouse sensitivity 1-20, look inversion, the button hints at the bottom of the screen and Debug Mode on or off, saved in `user://settings.cfg`
+  - [x] Main menu (username, Play, Options, Quit) over the original menu scene and music, with its camera fly-through (`MovementAnimation`); pause menu (Resume, Options, Quit to Main Menu); options: mouse sensitivity 1-20, look inversion, how loud the music and the other sounds are, the button hints at the bottom of the screen and Debug Mode on or off, saved in `user://settings.cfg`
   - [x] Kitchen monitor: open orders per table, ingredient ordering for $20 (`Computer`); point a stretched-out hand at a button and click that hand's grab button
   - [x] Delivery truck: drives in about 10 s after an order (6 s in the original) and drops boxes of ingredients; touch a box with the hand to open it: its loose walls fall open on hinges (`TruckDriving`, `TruckContents`, `Box`)
 - [x] Phase 6 — improvements and bug fixes
@@ -48,15 +48,18 @@ nothing to install.
   - [x] The hand and what it holds stop at walls and counters, and it does not pick things up through them (`PlayerArm`; in the original they went through walls)
   - [x] Customers without a table leave after 90 s at the door, and a full queue does not keep out a group a table is free for (in the original, six people waiting for a big table shut the restaurant); passers-by no longer count towards the limit of 20 customers
   - [x] With the pause menu open, keys and clicks no longer move the player, the hands or the extinguisher
+  - [x] The sun crosses the sky with the hours, from one end of the street to the other, and the light and shadows with it (in the original the light always came from straight above and the sun was painted on the sky)
+  - [x] Who falls off the edge of the level is back in the kitchen, with what they hold
   - [x] Whiteboard on the kitchen wall (the original had one, never placed or usable): four pens, an eraser, and the camera comes up to it while drawing (`Whiteboard`)
 - [x] Phase 7 — multiplayer, last so everything else is done first (Unity legacy networking → Godot high-level multiplayer, direct IP)
-  - [x] Host a game or join one by address, up to 4 players, also while it is going on; see the others walk, look and stretch out their arms, each in a uniform of their own, with the original's "HELLO, MY NAME IS" badge (`Net`, `PoseTrail`, `NameTag`, `RouterPort`)
+  - [x] Host a game or join one by address, for 2 to 8 players as the host chooses, also while it is going on; see the others walk, look and stretch out their arms, each in a uniform of their own, with the original's "HELLO, MY NAME IS" badge (`Net`, `PoseTrail`, `NameTag`, `RouterPort`)
   - [x] Objects: food, plates, boxes, tips, extinguishers and the notepad are the same for everybody: carry and drop them, open boxes, put burgers together and serve them; only one can hold a thing, and one's own hands do not wait for the connection (`SharedWorld`, `BodyTrail`)
   - [x] Kitchen: how done food is, dirty plates, the sink, the register, the monitor (with everybody's hands) and the delivery truck (`UnityComponent.look`)
-  - [x] Customers, rats and the time of day; with four players the customers come a little faster, as in the original
+  - [x] Customers, rats and the time of day; with four players or more the customers come faster, as in the original
   - [x] Fire: flames, smoke, big fires, burning arms, and the water of everybody's extinguisher
-  - [x] Drawings: what anybody writes on the notepad, tears off it or draws on the whiteboard, several at a time, is the same for everybody, also for who joins later; the pens and the eraser of the others are seen going over the board (`Drawing`)
+  - [x] Drawings: what anybody writes on the notepad, tears off it or draws on the whiteboard, several at a time, is the same for everybody, also for who joins later; what the others have in hand is seen where they point: their pens and erasers on the board, also two of the same colour, and the pencil on the notepad (`Drawing`)
   - [x] Chat, as in the original (Enter; the others read along word by word), except that typing no longer moves the player and what is in the hand stays there (`Chat`)
+  - [x] The host can kick somebody out or ban them, as in the original, and let them back in (`Net`, `OnlineInfo`)
   - [x] Bad connections: others are shown a little later when their news comes in unevenly, so they still move smoothly (`Lag`); after an interruption of a few seconds everything catches up; who leaves is gone for everybody at once, who is not heard for 10 s as well
 
 Each Unity MonoBehaviour became a child `Node` named after the script, with its
@@ -99,12 +102,14 @@ picture: nobody wears it in the game.
 
 ### Together
 
-Multiplayer in the main menu: one player presses Host a Game, the others type
-that player's address and press Join. The host finds the addresses in the pause
+Multiplayer in the main menu: one player chooses how many may play (2 to 8) and
+presses Host a Game, the others type that player's address and press Join. The host finds the addresses in the pause
 menu (Esc). The game uses UDP port 25001, as the original did, and asks the
 router to let it in; if the router does not do that, open the port by hand or
 put everybody on Radmin VPN or Hamachi. The host closing the game ends it for
-all. Everything is shared: the kitchen, the customers, fire and what is drawn.
+all. In the pause menu the host can also Kick a player, who may come back, or
+Ban them: then nobody from that internet address gets in again until the host
+lets them back in there or that game is over. Everything is shared: the kitchen, the customers, fire and what is drawn.
 
 Tip: the arm points 30° above where you look (as in the original), so look
 down at the counter to reach food lying on it.
@@ -142,7 +147,7 @@ values stay available through `field("unityFieldName")`. After adding a new
 port, re-run the converter.
 
 Headless checks: `godot --headless --path godot --script res://tools/check_scenes.gd`
-and `res://tools/test_cooking.gd`, `res://tools/test_burger.gd`, `res://tools/test_npc.gd`, `res://tools/test_crowd.gd`, `res://tools/test_group.gd`, `res://tools/test_seating.gd`, `res://tools/test_time_of_day.gd`, `res://tools/test_rats.gd`, `res://tools/test_rat_paths.gd`, `res://tools/test_rat_floor.gd` (`-- <scenario> ...` for some of them), `res://tools/test_fire.gd`, `res://tools/test_sizzle.gd`, `res://tools/test_delivery.gd`, `res://tools/test_arm_fire.gd`, `res://tools/test_debug.gd`, `res://tools/test_nav_walls.gd`, `res://tools/test_table_traffic.gd`, `res://tools/test_population.gd`, `res://tools/test_door.gd`, `res://tools/test_drawing.gd`, `res://tools/test_whiteboard.gd`, `res://tools/test_player.gd`, `res://tools/test_net.gd` (`-- parts`, `see`, `leave` or `end`), `res://tools/test_net_things.gd` (`-- carry`, `make` or `bad`), `res://tools/test_net_kitchen.gd` (`-- cook` or `order`), `res://tools/test_net_people.gd` (`-- eat` or `rats`), `res://tools/test_net_fire.gd` (`-- burn` or `water`), `res://tools/test_net_drawing.gd` (`-- pad`, `board`, `bad` or `bad_stall`) and `res://tools/test_net_chat.gd` (`-- talk`), each also over a simulated bad connection with `bad` or `awful` after the name; these start more games by themselves to play with (`net_test.gd`).
+and `res://tools/test_cooking.gd`, `res://tools/test_burger.gd`, `res://tools/test_npc.gd`, `res://tools/test_crowd.gd`, `res://tools/test_group.gd`, `res://tools/test_seating.gd`, `res://tools/test_time_of_day.gd`, `res://tools/test_rats.gd`, `res://tools/test_rat_paths.gd`, `res://tools/test_rat_floor.gd` (`-- <scenario> ...` for some of them), `res://tools/test_fire.gd`, `res://tools/test_sizzle.gd`, `res://tools/test_delivery.gd`, `res://tools/test_arm_fire.gd`, `res://tools/test_debug.gd`, `res://tools/test_options.gd`, `res://tools/test_nav_walls.gd`, `res://tools/test_table_traffic.gd`, `res://tools/test_population.gd`, `res://tools/test_door.gd`, `res://tools/test_drawing.gd`, `res://tools/test_whiteboard.gd`, `res://tools/test_player.gd`, `res://tools/test_net.gd` (`-- parts`, `see`, `three`, `eight`, `kick`, `leave` or `end`), `res://tools/test_net_things.gd` (`-- carry`, `make` or `bad`), `res://tools/test_net_kitchen.gd` (`-- cook` or `order`), `res://tools/test_net_people.gd` (`-- eat` or `rats`), `res://tools/test_net_fire.gd` (`-- burn` or `water`), `res://tools/test_net_drawing.gd` (`-- pad`, `board`, `pens`, `bad` or `bad_stall`) and `res://tools/test_net_chat.gd` (`-- talk`), each also over a simulated bad connection with `bad` or `awful` after the name; these start more games by themselves to play with (`net_test.gd`).
 
 Rebake the NPC and rat navigation meshes after changing the level (headless, about 2 s): `godot --headless --path godot --script res://tools/bake_navmesh.gd`. See them from above (windowed): `godot --path godot --script res://tools/watch_navmesh.gd -- <screenshot dir>`.
 

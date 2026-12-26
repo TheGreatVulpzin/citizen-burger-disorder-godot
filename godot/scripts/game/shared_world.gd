@@ -541,7 +541,7 @@ func _tell_drawn() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_draw(on: int, ink: int, points: PackedInt32Array) -> void:
 	var drawing := _drawing(on)
-	if not Net.hosting() or drawing == null or ink < 0 or ink >= drawing.inks.size() \
+	if not Net.hosting() or not Net.me.roster.has(multiplayer.get_remote_sender_id()) or drawing == null or ink < 0 or ink >= drawing.inks.size() \
 			or points.is_empty() or points.size() > Drawing.MOST_POINTS:
 		return
 	_tell_drawn()  # (what was drawn here before)
@@ -609,10 +609,7 @@ func _drawing(on: int) -> Drawing:
 
 ## Draws what another player drew.
 func _draw(on: int, ink: int, points: PackedInt32Array) -> void:
-	var drawing := _drawing(on)
-	drawing.stroke(ink, points)
-	if on == WHITEBOARD:
-		board.used_by_other(ink, drawing.to_point(points[-1]))
+	_drawing(on).stroke(ink, points)
 
 
 ## Guest: something happened to a drawing in the host's game.

@@ -10,7 +10,9 @@ extends SceneTree
 ##  6. with the pause menu open the keys and clicks do nothing to the player,
 ##     the hands or the things in them;
 ##  7. nothing that cannot be seen stops the hand (the level is full of
-##     barriers that only steer the customers).
+##     barriers that only steer the customers);
+##  8. who falls off the edge of the world is back in the kitchen, with what
+##     they hold, and nothing on the way there is moved.
 ## usage: godot --headless --path . --script res://tools/test_player.gd
 
 const PATTY := "res://assets/Resources/prefabs/food/patty.tscn"
@@ -212,6 +214,7 @@ func _init() -> void:
 	for a in ["right_hand", "grab_right", "grab_left"]:
 		Input.action_release(a)
 
+	await _fall(game, player)
 	print("RESULT failures=%d" % failures)
 	quit(1 if failures else 0)
 
@@ -270,6 +273,38 @@ func _check_unseen(game: Node, player: Player) -> void:
 	player.global_transform = home
 	player.gravity = 40.0
 	await physics_frame
+
+
+func _fall(game: Node, player: Player) -> void:
+	var lying := {}
+	for thing: RigidBody3D in game.find_children("*", "RigidBody3D", true, false):
+		if thing.sleeping and Player.find_pickup_root(thing) == thing:  # (others may still fall from the checks before)
+			lying[thing] = thing.global_position
+	player.gravity = 40.0
+	player.velocity = Vector3.ZERO
+	player.global_position = Vector3(80, 4, 0)  # (beside the restaurant, where there is no ground)
+	player.right_arm.drop()
+	var food := (load(PATTY) as PackedScene).instantiate() as RigidBody3D
+	game.add_child(food)
+	food.global_position = player.global_position
+	Input.action_press("right_hand")
+	Input.action_press("grab_right")
+	await physics_frame
+	player.right_arm.drop()
+	player.right_arm.grab(food)
+	var lowest := INF
+	var end := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < end and player.global_position.x > 40.0:
+		await physics_frame
+		lowest = minf(lowest, player.global_position.y)
+	_check(lowest < -15.0 and player.global_position.distance_to(player.home.origin) < 1.0, "falls off the world (to %.1f) and is back at the start" % lowest)
+	_check(player.right_arm.held == food and food.global_position.distance_to(player.global_position) < 6.0, "with the food still in the hand")
+	await create_timer(1.0).timeout
+	_check(absf(player.global_position.y - STANDING) < 0.1 and player.collision_layer != 0, "and stands in the kitchen (%s)" % player.global_position)
+	var moved := lying.keys().filter(func(thing): return is_instance_valid(thing) and thing.global_position.distance_to(lying[thing]) > 0.3)
+	_check(lying.size() > 50 and moved.is_empty(), "none of %d things lying about was moved %s" % [lying.size(), moved])
+	Input.action_release("right_hand")
+	Input.action_release("grab_right")
 
 
 func _shows(b: Node) -> bool:

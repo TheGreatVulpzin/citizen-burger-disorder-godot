@@ -4,6 +4,12 @@ extends "res://tools/net_test.gd"
 ##     with the arms they have out, in a uniform of their own, with their
 ##     name; walking looks smooth; who joins later sees it all as well; a
 ##     fifth player is told the game is full;
+##   three: the host lets fewer play, and everybody knows how many;
+##   eight: eight players at once, the most there can be (seven more games:
+##     close other things first);
+##   kick: the host puts players out with the buttons in the pause menu: they
+##     are told why, and can come back, or not when they are banned, until
+##     they are let back in; nobody but the host can do that;
 ##   leave: who leaves, or whose game dies, is gone for everybody, and there
 ##     is room again;
 ##   end: another version, and an address nobody answers at, are turned down
@@ -11,20 +17,22 @@ extends "res://tools/net_test.gd"
 ##     menu and told why; everybody starts at a free place;
 ##   parts: poses that come in unevenly, late or not at all still look
 ##     smooth; addresses and names people may type; poses that make no sense.
-## usage: godot --headless --path . --script res://tools/test_net.gd -- <see|leave|end|parts>
+## usage: godot --headless --path . --script res://tools/test_net.gd -- <see|three|eight|kick|leave|end|parts>
 ## (about 25 s each; they can run at the same time)
 
-const PLACES := {"Ann": Vector3(-8, 60, 4), "Bob": Vector3(7, 60, -5), "Cat": Vector3(2, 60, 9), "Dan": Vector3(-3, 60, -9)}
+const PLACES := {"Ann": Vector3(-8, 60, 4), "Bob": Vector3(7, 60, -5), "Cat": Vector3(2, 60, 9), "Dan": Vector3(-3, 60, -9),
+		"Eve": Vector3(-14, 60, 0), "Fay": Vector3(14, 60, 2), "Gus": Vector3(9, 60, 14)}
 
 var walk: Array[float] = []  ## guest: how far the host's player went each step
 var _watching := false
 
 
 func _scenarios() -> Dictionary:
-	return {"see": 25101, "leave": 25103, "end": 25105, "parts": 0}
+	return {"see": 25101, "leave": 25103, "end": 25105, "three": 25107, "eight": 25111, "kick": 25113, "parts": 0}
 
 
 func _host() -> void:
+	room = {"three": 3, "eight": Net.MOST_ROOM}.get(scenario, room)
 	await super()
 	_stand(Vector3(0, 60, 0), 1.0, 20.0)
 	_press("left_hand")
@@ -63,6 +71,84 @@ func see() -> void:
 	await _until(func(): return _seen("Dan").get("why", "") != "", 15.0)
 	_check(_seen("Dan").get("why", "") == "The game is full (4 players).", "a fifth player is told: %s" % _seen("Dan").get("why"))
 	_check_logs()
+
+
+func three() -> void:
+	_start("Ann")
+	_start("Bob")
+	await _until(func(): return current_scene.players.size() == 3, 15.0)
+	_start("Cat")
+	await _until(func(): return _seen("Cat").get("why", "") != "", 15.0)
+	_check(_seen("Cat").get("why", "") == "The game is full (3 players).", "one more is told: %s" % _seen("Cat").get("why"))
+	_check(_seen("Ann")["room"] == 3 and _seen("Bob")["room"] == 3, "everybody knows how many may play")
+	_check_logs()
+
+
+func eight() -> void:
+	var names := PLACES.keys()
+	for who in names:
+		_start(who)
+	await _until(func(): return current_scene.players.size() == 8, 40.0)
+	await _wait(3.0)
+	await _compare(["Hosty"] + names)
+	var spots := {}
+	for who: Dictionary in Net.me.roster.values():
+		spots[who["spot"]] = true
+	_check(spots.size() == 8 and spots.keys().max() < current_scene.SPOTS.size(), "everybody has a place of their own to start")
+	_check_logs()
+
+
+func kick() -> void:
+	_start("Ann")
+	_start("Bob")
+	await _until(func(): return current_scene.players.size() == 3, 15.0)
+	await _wait(1.0)
+	var menu: PauseMenu = get_nodes_in_group("pause_menu")[0]
+	_tell("Bob", "_try_to_kick")
+	await _wait(1.0)
+	_check(current_scene.players.size() == 3, "a guest cannot put anybody out")
+	menu.open()
+	_check(_button("Hosty", "Kick") == null and _button("Hosty", "Ban") == null, "nor can the host be")
+	_button("Ann", "Kick").pressed.emit()
+	await _wait(0.1)
+	_check(current_scene.players.size() == 2 and Net.me.roster.size() == 2, "Ann is gone at once")
+	await _until(func(): return _seen("Ann").get("scene") == "MainMenu", 5.0)
+	await _wait(0.3)
+	_check("kicked" in _seen("Ann").get("status", ""), "she is in the menu: %s" % _seen("Ann").get("status"))
+	await _until(func(): return _seen("Bob")["players"].size() == 2, 5.0)
+	_check(_seen("Bob")["players"].size() == 2 and _seen("Bob")["state"] == Net.State.GUEST, "Bob is still in, without her")
+	_tell("Ann", "_join")
+	await _until(func(): return current_scene.players.size() == 3, 10.0)
+	_check(current_scene.players.size() == 3, "she can come back")
+	await _wait(1.0)
+	_button("Ann", "Ban").pressed.emit()
+	await _until(func(): return _seen("Ann").get("scene") == "MainMenu", 5.0)
+	await _wait(0.3)
+	_check("banned" in _seen("Ann").get("status", ""), "banned: %s" % _seen("Ann").get("status"))
+	_tell("Ann", "_join")
+	await _wait(0.5)
+	await _until(func(): return _seen("Ann").get("why", "") != "", 10.0)
+	_check("banned" in _seen("Ann").get("why", "") and current_scene.players.size() == 2, "she cannot come back: %s" % _seen("Ann").get("why"))
+	_check(_seen("Bob")["state"] == Net.State.GUEST, "Bob, from the same address, is still in")
+	_button("Ann", "Let Back In").pressed.emit()
+	await _wait(0.1)
+	_check(_button("Ann", "Let Back In") == null, "let back in")
+	_tell("Ann", "_join")
+	await _until(func(): return current_scene.players.size() == 3, 10.0)
+	await _wait(1.0)
+	_check(current_scene.players.size() == 3 and _button("Ann", "Kick") != null, "and there she is")
+	await _compare(["Hosty", "Ann", "Bob"])
+	Net.me.leave()
+	_check(Net.me.banned.is_empty(), "another game starts with nobody banned")
+	_check_logs()
+
+
+## The button in the pause menu on the line that starts with `who`.
+func _button(who: String, what: String) -> Button:
+	for button: Button in get_nodes_in_group("pause_menu")[0].find_children("*", "Button", true, false):
+		if button.text == what and button.get_parent().get_child(0) is Label and button.get_parent().get_child(0).text == who:
+			return button
+	return null
 
 
 func leave() -> void:
@@ -131,7 +217,7 @@ func parts() -> void:
 	for i in 1800:
 		var t := i * 1000 / 30
 		if randf() > 0.05:
-			coming.append([t + 500000.0 + randf_range(40.0, 100.0), [t, Vector3(t * 0.012, 0, 0), 0.0, 0.0, 0]])
+			coming.append([t + 500000.0 + randf_range(40.0, 100.0), [t, Vector3(t * 0.012, 0, 0), 0.0, 0.0, 0, Vector3.ZERO]])
 	coming.sort_custom(func(a, b): return a[0] < b[0])
 	var last := INF
 	var least := INF
@@ -153,8 +239,8 @@ func parts() -> void:
 	_check(least > 0.15 and most < 0.35, "uneven poses still make steps of about 0.2 (%.3f to %.3f)" % [least, most])
 	_check(behind / 12.0 < 0.2, "shown at most %.0f ms late" % (behind / 12.0 * 1000.0))
 	trail = PoseTrail.new()
-	trail.add([1000000, Vector3(500, 0, 0), 3.1, 0.0, 0], 1500100.0)
-	trail.add([1000033, Vector3(500.2, 0, 0), -3.1, 0.0, 0], 1500133.0)
+	trail.add([1000000, Vector3(500, 0, 0), 3.1, 0.0, 0, Vector3.ZERO], 1500100.0)
+	trail.add([1000033, Vector3(500.2, 0, 0), -3.1, 0.0, 0, Vector3.ZERO], 1500133.0)
 	var turned: float = trail.at(1500100.0 + 100.0 + 16.0)[2]
 	_check(absf(angle_difference(turned, PI)) < 0.05, "turns the short way round")
 
@@ -166,7 +252,8 @@ func parts() -> void:
 	for ip in ["10.0.0.1", "192.168.0.1", "172.20.1.1", "100.80.1.1", "", "::1"]:
 		_check(not RouterPort.is_public(ip), "\"%s\" is not on the internet" % ip)
 	_check(RouterPort.is_public("8.8.8.8") and RouterPort.is_public("172.32.0.1") and RouterPort.is_public("100.20.1.1"), "others are")
-	for bad: Variant in [null, [], [1, 2, 3, 4, 5], [1, Vector3(NAN, 0, 0), 0.0, 0.0, 0], [1, Vector3.ZERO, INF, 0.0, 0], [1, Vector3.ZERO, 0.0, 0.0]]:
+	for bad: Variant in [null, [], [1, 2, 3, 4, 5, 6], [1, Vector3(NAN, 0, 0), 0.0, 0.0, 0, Vector3.ZERO], [1, Vector3.ZERO, INF, 0.0, 0, Vector3.ZERO],
+			[1, Vector3.ZERO, 0.0, 0.0, 0, Vector3(0, INF, 0)], [1, Vector3.ZERO, 0.0, 0.0, 0]]:
 		_check(not Player.is_pose(bad), "%s is not a pose" % [bad])
 
 
@@ -181,7 +268,7 @@ func _compare(names: Array) -> void:
 	var skins := {}
 	for player: Dictionary in _look()["players"].values():
 		skins[player["skin"]] = true
-	_check(skins.size() == names.size(), "uniforms: %s" % ", ".join(skins.keys()))
+	_check(skins.size() == mini(names.size(), Player.STAFF_SKINS), "uniforms: %s" % ", ".join(skins.keys()))
 
 
 func _strangers(names: Array) -> Array:
@@ -213,6 +300,13 @@ func _arrived() -> void:
 			_press(how)
 
 
+func _try_to_kick() -> void:
+	for id in current_scene.players:
+		Net.me.kick(id)
+		Net.me.ban(id)
+	Net.me._be_sent_away.rpc_id(1, "Go away.")
+
+
 func _watch(on: bool) -> void:
 	_watching = on
 	var last := INF
@@ -229,7 +323,7 @@ func _quit_to_menu() -> void:
 
 
 func _look() -> Dictionary:
-	var out := {"scene": str(current_scene.name) if current_scene else "", "players": {}, "status": "", "walk": walk}
+	var out := {"scene": str(current_scene.name) if current_scene else "", "players": {}, "status": "", "walk": walk, "room": Net.me.room}
 	if current_scene and "players" in current_scene:
 		for id in current_scene.players:
 			var p: Player = current_scene.players[id]

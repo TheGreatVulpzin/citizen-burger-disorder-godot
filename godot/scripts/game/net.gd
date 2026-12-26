@@ -11,8 +11,10 @@ extends Node
 ## Everybody talks to the host only, and the host passes it on.
 
 const PORT := 25001  ## menu.cs ListenPort
-const MAX_PLAYERS := 4
-const PROTOCOL := 7  ## goes up when games of before and after cannot play together
+const LEAST_ROOM := 2  ## the host chooses how many may play
+const USUAL_ROOM := 4
+const MOST_ROOM := 8
+const PROTOCOL := 8  ## goes up when games of before and after cannot play together
 const JOIN_TIMEOUT := 15.0
 const LOST_AFTER := 10000  ## ms without a sign of life
 const SILENT_AFTER := 400  ## ms
@@ -39,6 +41,8 @@ var state := State.OFF
 var roster := {}  ## player id -> {name, skin, spot}, the host (1) included
 var router: RouterPort
 var port := PORT
+var room := USUAL_ROOM  ## how many may play, the host included
+var banned := {}  ## host: address -> name of who may not come back into this game
 var protocol := PROTOCOL  ## (tests pretend to be another version)
 
 var _welcome := {}  ## host: id -> name of who may come in and is on the way
@@ -107,24 +111,26 @@ func _process(delta: float) -> void:
 	elif state == State.HOST and _news:
 		# (Not as soon as somebody goes: more may be going at the same time.)
 		_news = false
-		_send_roster.rpc(roster)
+		_send_roster.rpc(roster, room)
 	_look_for_lost()
 
 
 # --- starting and stopping ----------------------------------------------------
 
-## Starts a game others can join. Returns what went wrong, or "".
-func host(username: String, at_port := PORT, bind_ip := "*") -> String:
+## Starts a game others can join, with room for so many players. Returns what
+## went wrong, or "".
+func host(username: String, at_port := PORT, bind_ip := "*", with_room := USUAL_ROOM) -> String:
 	leave()
 	_say_goodbye(true)  # (it may use the same port)
 	var peer := ENetMultiplayerPeer.new()
 	peer.set_bind_ip(bind_ip)
 	# (Room for a few more than play, to tell them that it is full.)
-	if peer.create_server(at_port, MAX_PLAYERS + 4) != OK:
+	if peer.create_server(at_port, with_room + 4) != OK:
 		return "Could not open port %d. Is another game using it?" % at_port
 	multiplayer.multiplayer_peer = peer
 	peer.refuse_new_connections = true  # until open_door()
 	port = at_port
+	room = with_room
 	state = State.HOST
 	_add_to_roster(1, clean_name(username))
 	if use_router:
@@ -164,6 +170,7 @@ func leave() -> void:
 	state = State.OFF
 	roster.clear()
 	_welcome.clear()
+	banned.clear()
 	_poses.clear()
 	_heard.clear()
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -270,8 +277,10 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 		var no := ""
 		if not said.get("protocol") is int or said["protocol"] != protocol:
 			no = "The host has another version of the game."
-		elif roster.size() + _welcome.size() >= MAX_PLAYERS:
-			no = "The game is full (%d players)." % MAX_PLAYERS
+		elif banned.has(_address_of(id)):
+			no = "The host has banned you from this game."
+		elif roster.size() + _welcome.size() >= room:
+			no = "The game is full (%d players)." % room
 		_send_auth(id, {"no": no})
 		if no == "":
 			_welcome[id] = clean_name(str(said.get("name", "")))
@@ -344,14 +353,57 @@ func _add_to_roster(id: int, username: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _send_roster(all: Dictionary) -> void:
+func _send_roster(all: Dictionary, with_room: int) -> void:
 	if state != State.JOINING and state != State.GUEST:
 		return
 	roster = all
+	room = with_room
 	if state == State.JOINING and roster.has(multiplayer.get_unique_id()):
 		state = State.GUEST
 		joined.emit()
 	roster_changed.emit()
+
+
+# --- sending somebody away -----------------------------------------------------
+
+## Host: puts a player out of the game. They can come back.
+func kick(id: int) -> void:
+	_send_away(id, "The host has kicked you out of the game.")
+
+
+## Host: puts a player out, and whoever comes from the same address stays out
+## until let back in (unban) or this game is over.
+func ban(id: int) -> void:
+	if state != State.HOST or id == 1 or not roster.has(id):
+		return
+	banned[_address_of(id)] = roster[id]["name"]
+	_send_away(id, "The host has banned you from this game.")
+
+
+func unban(address: String) -> void:
+	banned.erase(address)
+	roster_changed.emit()
+
+
+func _send_away(id: int, why: String) -> void:
+	if state != State.HOST or id == 1 or not roster.has(id):
+		return
+	_be_sent_away.rpc_id(id, why)
+	var peer := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	if peer:
+		peer.peer_disconnect_later()  # (once they have been told)
+	_on_disconnected(id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _be_sent_away(why: String) -> void:
+	_end(why)
+
+
+## The internet address another player comes from.
+func _address_of(id: int) -> String:
+	var peer := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	return peer.get_remote_address() if peer else ""
 
 
 # --- the time -----------------------------------------------------------------

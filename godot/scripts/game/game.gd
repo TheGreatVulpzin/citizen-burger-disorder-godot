@@ -6,7 +6,8 @@ extends Node3D
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const POSE_EVERY := 2  ## physics steps between telling the others where we are (30 a second)
 ## Players bump into each other, so everyone starts at a place of their own.
-const SPOTS: Array[Vector3] = [Vector3.ZERO, Vector3(-2.5, 0, 0), Vector3(2.5, 0, 0), Vector3(0, 0, -2.5)]
+const SPOTS: Array[Vector3] = [Vector3.ZERO, Vector3(-2.5, 0, 0), Vector3(2.5, 0, 0), Vector3(0, 0, -2.5),
+		Vector3(0, 0, 2.5), Vector3(2.5, 0, -2.5), Vector3(2.5, 0, 2.5), Vector3(-2.5, 0, 2.5)]
 
 @onready var level: Node3D = $Level
 
@@ -65,7 +66,8 @@ func _add_player(id: int, pose: Array = []) -> Player:
 	if not pose.is_empty():
 		player.position = pose[1]
 	elif spawn:
-		player.position = spawn.to_global(SPOTS[who.get("spot", 0) % SPOTS.size()])
+		player.home = Transform3D(spawn.global_basis, spawn.to_global(SPOTS[who.get("spot", 0) % SPOTS.size()]))
+		player.position = player.home.origin
 		player.rotation.y = spawn.global_rotation.y
 	else:
 		push_warning("Level has no 'Spawn' node; spawning player at the origin")

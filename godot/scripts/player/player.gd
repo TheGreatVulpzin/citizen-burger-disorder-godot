@@ -13,6 +13,8 @@ const PICKUP_GROUPS := ["Physics", "PhysicsFood"]
 const SKIN := "res://assets/Resources/skins/materials/%s.tres"
 const STAFF_SKINS := 7
 const NAME_TAG := "res://scenes/player/name_tag.tscn"
+const LOWEST := -20.0  ## under the lowest street there is nothing but falling
+const JUMP_STEPS := 3  ## physics steps without bumping into anything after being put elsewhere
 
 @export var move_speed := 12.0
 @export var run_multiplier := 1.3
@@ -33,7 +35,12 @@ var skin := ""  ## the uniform: a name in assets/Resources/skins/materials ("" =
 var is_local := true  ## played on this computer (set before it enters the tree)
 var username := ""  ## shown on the others' name tags
 var trail: PoseTrail  ## where another player was lately
+var home := Transform3D()  ## where they start, and come back to from under the world
+var tool := 0  ## what they draw with (Whiteboard, ObjectUsable.PENCIL), 0: nothing
+var tool_at := Vector3.ZERO  ## and where on the thing they draw on, as seen from that
 var _clicks := 0  ## the grab buttons another player has down: 1 left, 2 right
+var _jumping := 0  ## of JUMP_STEPS left
+var _own_layer := 0
 
 
 func _ready() -> void:
@@ -89,6 +96,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _jumping > 0:
+		_jumping -= 1
+		if _jumping == 0:
+			collision_layer = _own_layer
 	if not is_local:
 		_follow_trail(delta)
 		return
@@ -111,9 +122,28 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= gravity * delta
 	move_and_slide()
+	if global_position.y < LOWEST:
+		velocity = Vector3.ZERO
+		rotation.y = home.basis.get_euler().y
+		_jump_to(home.origin)
 
 	left_arm.update_arm(delta, "left_hand", "grab_left")
 	right_arm.update_arm(delta, "right_hand", "grab_right")
+
+
+## Is somewhere else from one moment to the next, with what is in the hands.
+## (Nothing in between or there is swept away: it bumps into nothing at first.)
+func _jump_to(place: Vector3) -> void:
+	if _jumping == 0:
+		_own_layer = collision_layer
+	_jumping = JUMP_STEPS
+	collision_layer = 0
+	var way := place - global_position
+	global_position = place
+	for arm: PlayerArm in [left_arm, right_arm]:
+		arm.global_position += way
+		if is_instance_valid(arm.held):
+			arm.held.global_position += way
 
 
 ## Whether the keys and clicks are for the pause menu or the chat now, not for
@@ -130,30 +160,37 @@ func is_clicking(side: int) -> bool:
 
 
 ## What the other games need to show this player: [time in ms, place, yaw
-## and pitch in radians and degrees, arms out (1 left, 2 right) and grab
-## buttons down (4 left, 8 right)].
+## and pitch in radians and degrees, arms out (1 left, 2 right), grab
+## buttons down (4 left, 8 right) and the tool (times 16), where that is].
 func pose() -> Array:
 	return [Time.get_ticks_msec(), global_position, rotation.y, pitch, int(left_arm.visible) | int(right_arm.visible) << 1 \
-			| int(is_clicking(-1)) << 2 | int(is_clicking(1)) << 3]
+			| int(is_clicking(-1)) << 2 | int(is_clicking(1)) << 3 | tool << 4, tool_at]
 
 
 ## Whether something that came over the network is a pose() that can be used.
 static func is_pose(what: Variant) -> bool:
-	return what is Array and what.size() == 5 and what[0] is int and what[1] is Vector3 and what[1].is_finite() \
-		and what[2] is float and is_finite(what[2]) and what[3] is float and is_finite(what[3]) and what[4] is int
+	return what is Array and what.size() == 6 and what[0] is int and what[1] is Vector3 and what[1].is_finite() \
+		and what[2] is float and is_finite(what[2]) and what[3] is float and is_finite(what[3]) and what[4] is int \
+		and what[5] is Vector3 and what[5].is_finite()
 
 
 func _follow_trail(delta: float) -> void:
 	if trail.is_empty():
 		return
 	var now := trail.at(Time.get_ticks_msec())
+	if now[1].distance_to(global_position) > PoseTrail.TELEPORT:
+		_jump_to(now[1])
 	global_position = now[1]
 	rotation.y = now[2]
 	pitch = clampf(now[3], -max_pitch, max_pitch)
 	head.rotation.x = deg_to_rad(pitch)
 	left_arm.follow(delta, now[4] & 1 != 0)
 	right_arm.follow(delta, now[4] & 2 != 0)
-	_clicks = now[4] >> 2
+	_clicks = now[4] >> 2 & 3
+	# (The host sees lines as soon as they come in, and the pen with them.)
+	var drawing := trail.newest() if Net.hosting() else now
+	tool = drawing[4] >> 4
+	tool_at = drawing[5]
 	for arm in [left_arm, right_arm]:
 		if arm.held:
 			arm._carry(delta)

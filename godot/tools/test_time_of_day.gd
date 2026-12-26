@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless check of the day cycle: clock text, daylight curve, customer rate
-## by hour, and the level's light dimming at night.
+## by hour, the level's light dimming at night, and the sun going across the sky.
 ## usage: godot --headless --path . --script res://tools/test_time_of_day.gd
 
 var failures := 0
@@ -18,6 +18,18 @@ func _init() -> void:
 	check(is_equal_approx(TimeOfDay.spawn_multiplier(16.0), 2.0), "rush hour around 16:00 (x2)")
 	check(is_equal_approx(TimeOfDay.spawn_multiplier(22.0), 1.0), "x1 at closing")
 
+	check(TimeOfDay.sun_direction(9.0).x > 0.5 and TimeOfDay.sun_direction(18.0).x < -0.5, "the sun goes from one side to the other")
+	check(TimeOfDay.sun_direction(8.0).y > 0.0 and TimeOfDay.sun_direction(13.0).y > 0.85 and TimeOfDay.sun_direction(19.5).y < 0.0, "it is up from 8:00, high at 13:00 and gone by 19:30")
+	var turned := 0.0
+	var lowest := 1.0
+	for i in 1400:
+		var hour := TimeOfDay.START_HOUR + i * 0.01
+		turned = maxf(turned, TimeOfDay.light_direction(hour).angle_to(TimeOfDay.light_direction(hour + 0.01)))
+		lowest = minf(lowest, TimeOfDay.light_direction(hour).y)
+	check(rad_to_deg(turned) < 1.5, "the light turns little by little (at most %.2f degrees in 0.6 s)" % rad_to_deg(turned))
+	check(lowest > 0.15, "and always comes from above (%.2f)" % lowest)
+	check(TimeOfDay.light_direction(21.0).is_equal_approx(Vector3.UP), "straight down at night")
+
 	var level: Node3D = load("res://assets/testArea01.tscn").instantiate()
 	get_root().add_child(level)
 	await process_frame
@@ -29,6 +41,7 @@ func _init() -> void:
 		tod._elapsed = (14.0 - TimeOfDay.START_HOUR) * TimeOfDay.SECONDS_PER_HOUR
 		await process_frame
 		check(is_equal_approx(light.light_energy, day_energy), "lights at full strength at 14:00")
+		check((-light.global_basis.z).is_equal_approx(-TimeOfDay.sun_direction(TimeOfDay.current_time)), "and coming from the sun")
 		tod._elapsed = (20.0 - TimeOfDay.START_HOUR) * TimeOfDay.SECONDS_PER_HOUR
 		await process_frame
 		check(light.light_energy < day_energy * 0.5, "lights dimmed at 20:00 (%.2f of %.2f)" % [light.light_energy, day_energy])

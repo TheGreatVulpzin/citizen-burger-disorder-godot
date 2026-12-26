@@ -25,6 +25,11 @@ func add(pose: Array, now: float) -> void:
 		_poses.pop_front()
 
 
+## The last pose that came in.
+func newest() -> Array:
+	return _poses[-1]
+
+
 ## The pose to show at `now` (ms).
 func at(now: float) -> Array:
 	var time := lag.shown(now)
@@ -41,4 +46,5 @@ func at(now: float) -> Array:
 	var t: float = (time - a[0]) / float(b[0] - a[0])
 	if a[1].distance_to(b[1]) > TELEPORT:
 		return a if t < 1.0 else b
-	return [time, a[1].lerp(b[1], t), lerp_angle(a[2], b[2], t), lerpf(a[3], b[3], t), a[4] if t < 1.0 else b[4]]
+	var tool_at: Vector3 = a[5].lerp(b[5], t) if a[4] >> 4 == b[4] >> 4 else a[5] if t < 1.0 else b[5]
+	return [time, a[1].lerp(b[1], t), lerp_angle(a[2], b[2], t), lerpf(a[3], b[3], t), a[4] if t < 1.0 else b[4], tool_at]

@@ -17,6 +17,7 @@ var _name_edit: LineEdit
 func _ready() -> void:
 	GameSettings.ensure_loaded()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	($"Backdrop/Main Camera/Audio" as AudioStreamPlayer3D).bus = &"Music"
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_ui = Control.new()
@@ -24,7 +25,7 @@ func _ready() -> void:
 	_ui.theme = UIStyle.theme()
 	layer.add_child(_ui)
 
-	var title := UIStyle.shadow_label("CITIZEN BURGER DISORDER by DarKer", 44)
+	var title := UIStyle.shadow_label("CITIZEN BURGER DISORDER GODOT EDITION", 40)
 	_ui.add_child(title)
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	title.offset_top = 24

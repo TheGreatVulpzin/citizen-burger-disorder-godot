@@ -6,11 +6,13 @@ extends "res://tools/test_net_things.gd"
 ##     the sink washes it; who may not tear a page off gets the notepad back;
 ##   board: all draw and rub out on the same bit of the whiteboard at the same
 ##     time, and see the same in the end, also who comes in the middle of it;
+##   pens: everybody sees what the others have in hand at the whiteboard, and
+##     where, also when it is the same pen, and the pencil on the notepad;
 ##   bad: both over a bad connection;
 ##   bad_stall: nothing comes through for some seconds, while everybody goes
 ##     on: afterwards all is the same again; nothing comes through any more:
 ##     everybody is told, and can come back.
-## usage: godot --headless --path . --script res://tools/test_net_drawing.gd -- <pad|board|bad|bad_stall>
+## usage: godot --headless --path . --script res://tools/test_net_drawing.gd -- <pad|board|pens|bad|bad_stall>
 ## (about 40 s each; they can run at the same time)
 
 const BY_COUNTER := {"Hosty": Vector3(10, 3.68, 7), "Ann": Vector3(13.4, 3.68, 7), "Bob": Vector3(16, 3.68, 7), "Cat": Vector3(4, 60, 9)}
@@ -20,7 +22,7 @@ var _most_unsure := 0
 
 
 func _scenarios() -> Dictionary:
-	return {"pad": 25151, "board": 25153, "bad": 25155, "bad_stall": 25157}
+	return {"pad": 25151, "board": 25153, "pens": 25159, "bad": 25155, "bad_stall": 25157}
 
 
 func pad() -> void:
@@ -72,6 +74,52 @@ func pad() -> void:
 func board() -> void:
 	await _everybody(["Ann", "Bob"])
 	await _all_on_the_board(["Ann", "Bob"], 6.0, "Cat")
+	_check_logs()
+
+
+func pens() -> void:
+	await _everybody(["Ann", "Bob"])
+	var whiteboard := SharedWorld.me.board
+	_point_at(1, Vector2(300, 200))
+	_tell("Ann", "_point_at", [1, Vector2(700, 400)])
+	await _wait(1.5)
+	await _same_pens({"Ann": [1, Vector2(700, 400)]}, {"Hosty": [1, Vector2(300, 200)], "Ann": [1, Vector2(700, 400)]}, "two red pens")
+	_check(whiteboard._pens[1].position.distance_to(whiteboard._pen_homes[1].origin) > 1.0 and whiteboard._pens[2].transform == whiteboard._pen_homes[2], "the host's own is in the host's hand")
+	_tell("Bob", "_point_at", [Whiteboard.COLORS.size(), Vector2(500, 100)])
+	_tell("Ann", "_point_at", [3, Vector2(100, 500)])
+	await _wait(1.5)
+	await _same_pens({"Ann": [3, Vector2(100, 500)], "Bob": [4, Vector2(500, 100)]}, {}, "another pen, and the eraser")
+	_check(_ink_on(whiteboard) == 0, "(nobody has drawn anything)")
+	_tell("Ann", "_leave_board")
+	await _wait(1.0)
+	await _same_pens({"Bob": [4, Vector2(500, 100)]}, {"Hosty": [1, Vector2(300, 200)]}, "Ann has stopped", "Ann")
+	_tell("Bob", "quit_game")
+	await _until(func(): return current_scene.players.size() == 2, 5.0)
+	await _wait(0.3)
+	_check(whiteboard._others.size() == 1, "Bob is gone, and his eraser")
+	_leave_board()
+	# The pencil.
+	_tell("Ann", "_stand", [BY_COUNTER["Ann"]])
+	await _wait(0.6)
+	var notepad := _notepad()
+	_tell("Ann", "_take", [SharedWorld.thing_of(notepad)])
+	await _until(func(): return notepad.has_meta("held_by"), 3.0)
+	_tell("Ann", "_free_hands")
+	await _wait(0.6)
+	var usable := ObjectUsable.of(notepad)
+	_check(not is_instance_valid(usable._pencil), "no pencil yet")
+	_tell("Ann", "_click", ["grab_left"])
+	await _wait(0.8)
+	_tell("Ann", "_point_mouse")
+	await _wait(0.8)
+	var at := _seen("Ann")["pencil"] as Vector3
+	_check(at != Vector3.INF and is_instance_valid(usable._pencil), "Ann writes, and her pencil is there")
+	if is_instance_valid(usable._pencil):
+		var here := notepad.global_transform.affine_inverse() * usable._pencil.global_position
+		_check(here.distance_to(at) < 0.02, "at the same spot on the page (%s, %s)" % [here, at])
+	_tell("Ann", "_click", ["right_hand"])
+	await _wait(0.8)
+	_check(not _seen("Ann")["writing"] and not is_instance_valid(usable._pencil), "she stops, and it is gone")
 	_check_logs()
 
 
@@ -204,7 +252,7 @@ func _all_on_the_board(names: Array, seconds: float, late := "") -> void:
 		_start(late)
 	_doodle(0, seconds)
 	await _wait(seconds * 0.5)
-	_check(not whiteboard._others.is_empty(), "the others' pens are on the board")
+	_check(names.all(func(who): return _look()["pens"].has(who)), "the others' pens are on the board")
 	if late != "":
 		await _until(func(): return _seen(late).get("synced", false), 15.0)
 		_tell(late, "_doodle", [3, 2.0])
@@ -216,7 +264,24 @@ func _all_on_the_board(names: Array, seconds: float, late := "") -> void:
 	for who in names:
 		print("   %s drew up to %d strokes ahead of the host" % [who, _seen(who)["unsure"]])
 	await _wait(1.0)
-	_check(whiteboard._others.is_empty() and whiteboard._pens[1].transform == whiteboard._pen_homes[1], "the pens go back to the ledge")
+	_check(_look()["pens"].is_empty() and whiteboard._pens[1].transform == whiteboard._pen_homes[1], "nobody has a pen any more")
+
+
+## `here` are the pens the host sees: {who: [ink, pixel]}; `for_others` those
+## that Bob (or `seen_by`) sees.
+func _same_pens(here: Dictionary, for_others: Dictionary, when: String, seen_by := "Bob") -> void:
+	await _until(func(): return _pens_differ(here, _look()["pens"]) == "" and _pens_differ(for_others, _seen(seen_by)["pens"]) == "", 3.0)
+	var wrong := _pens_differ(here, _look()["pens"])
+	_check(wrong == "" and _look()["pens"].size() == here.size(), "%s: the host sees them%s" % [when, wrong])
+	wrong = _pens_differ(for_others, _seen(seen_by)["pens"])
+	_check(wrong == "", "%s: %s sees them%s" % [when, seen_by, wrong])
+
+
+func _pens_differ(should: Dictionary, are: Dictionary) -> String:
+	for who in should:
+		if not are.has(who) or are[who][0] != should[who][0] or are[who][1].distance_to(should[who][1]) > 6.0:
+			return " NOT: %s, not %s" % [are, should]
+	return ""
 
 
 # --- what there is to compare -------------------------------------------------
@@ -239,10 +304,18 @@ func _look() -> Dictionary:
 	out["unsure"] = _most_unsure
 	out["doodling"] = _doodling
 	out["writing"] = ObjectUsable.in_use != null
+	out["pens"] = {}
+	out["pencil"] = Vector3.INF
 	out["pages"] = 0
 	var world := SharedWorld.me
 	if world == null or world.board == null:
 		return out
+	for id in world.board._others:
+		for ink in world.board._others[id]:
+			if world.board._others[id][ink].visible and is_instance_id_valid(id):
+				out["pens"][instance_from_id(id).username] = [ink, _tip_of(world.board, ink, world.board._others[id][ink])]
+	if _notepad() and is_instance_valid(ObjectUsable.of(_notepad())._pencil):
+		out["pencil"] = _notepad().global_transform.affine_inverse() * ObjectUsable.of(_notepad())._pencil.global_position
 	out["drawings"][0] = hash(world.board.image.get_data())
 	for id in world.things:
 		if world._drawing(id):
@@ -250,6 +323,16 @@ func _look() -> Dictionary:
 	out["pages"] = current_scene.find_children("*", "RigidBody3D", true, false).filter(func(b): return DrawTexture.of(b) != null).size()
 	out["left_unsure"] = world._unsure.values().reduce(func(sum, list): return sum + list.size(), 0)
 	return out
+
+
+## The pixel of the board a pen or the eraser touches.
+func _tip_of(whiteboard: Whiteboard, ink: int, tool: Node3D) -> Vector2:
+	var at := tool.position if ink == Whiteboard.COLORS.size() else tool.transform * Vector3(0, 0, -0.5)
+	return (Vector2(0.5, 0.5) - Vector2(at.x, at.y) / Whiteboard.BOARD) * Vector2(Whiteboard.PIXELS)
+
+
+func _ink_on(whiteboard: Whiteboard) -> int:
+	return _colors(whiteboard.image) - 1
 
 
 func _notepad() -> RigidBody3D:
@@ -290,6 +373,39 @@ var _doodling := false
 
 func _arrived() -> void:
 	_stand(BY_COUNTER[_name])
+
+
+## Uses the whiteboard, the cursor at this pixel, with a pen or the eraser.
+func _point_at(ink: int, pixel: Vector2) -> void:
+	var whiteboard := SharedWorld.me.board
+	if not whiteboard.being_used:
+		whiteboard.test_cursor = Vector2.ZERO
+		whiteboard.start_using(_me())
+		await _wait(0.6)
+	whiteboard.has_eraser = ink == Whiteboard.COLORS.size()
+	whiteboard.color = mini(ink, Whiteboard.COLORS.size() - 1)
+	whiteboard.test_cursor = whiteboard._camera.unproject_position(_on_front(whiteboard, pixel))
+
+
+func _on_front(whiteboard: Whiteboard, pixel: Vector2) -> Vector3:
+	var at := (Vector2(0.5, 0.5) - pixel / Vector2(Whiteboard.PIXELS)) * Whiteboard.BOARD
+	return whiteboard.global_transform * Vector3(at.x, at.y, -Whiteboard.THICK * 0.5)
+
+
+func _leave_board() -> void:
+	SharedWorld.me.board.stop_using()
+
+
+## The cursor in the middle of the screen, over the page.
+func _point_mouse() -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = get_root().get_visible_rect().size * 0.5
+	move.global_position = move.position
+	Input.parse_input_event(move)
+
+
+func quit_game() -> void:
+	get_nodes_in_group("pause_menu")[0]._quit_to_menu()
 
 
 func _click(action: StringName) -> void:
@@ -374,13 +490,17 @@ func _doodle(from_seed: int, seconds: float) -> void:
 	var at := Vector2(500, 300)
 	var end := Time.get_ticks_msec() + seconds * 1000.0
 	var step := 0
+	whiteboard._player = _me()
 	while Time.get_ticks_msec() < end:
 		if step % 40 == 0:
 			whiteboard.color = randi() % Whiteboard.COLORS.size()
 		var to := (at + Vector2(randf_range(-40, 40), randf_range(-40, 40))).clamp(Vector2(400, 220), Vector2(600, 380))
 		whiteboard.paint(at, to, step % 40 > 30)
+		whiteboard._show_tool({"point": _on_front(whiteboard, to)})
 		at = to
 		step += 1
 		_most_unsure = maxi(_most_unsure, SharedWorld.me._unsure.get(0, []).size())
 		await physics_frame
+	whiteboard._put_back()
+	_me().tool = 0
 	_doodling = false

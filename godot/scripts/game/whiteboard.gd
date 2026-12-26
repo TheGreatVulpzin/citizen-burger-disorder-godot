@@ -10,8 +10,8 @@ extends StaticBody3D
 ##     eraser on the ledge: take it; anywhere else: stop.
 ##   - right mouse: rub out, whatever is in hand.
 ##   - Esc, Q or E: stop.
-## Online, several players can draw on it at the same time; what the others
-## draw with is seen going over the board.
+## Online, several players can draw on it at the same time; the others' pens
+## and erasers are seen where their cursors are on the board.
 ##
 ## The node's -Z side is the front; its origin is the middle of the board.
 
@@ -21,7 +21,6 @@ const THICK := 0.15
 const PEN_RADIUS := 4  ## pixels
 const RUB_RADIUS := 30
 const NOWHERE := Vector2i(-1, -1)
-const PUT_BACK_AFTER := 1000  ## ms after another player's last stroke with a pen or the eraser
 const COLORS: Array[Color] = [Color(0.08, 0.08, 0.1), Color(0.85, 0.1, 0.1), Color(0.1, 0.25, 0.85), Color(0.05, 0.55, 0.15)]
 const REACH := 10.0  ## how far away it can be used from (the counter is in between)
 const LEDGE_Y := -BOARD.y * 0.5 - 0.1
@@ -53,7 +52,7 @@ var _hint: HintLine
 var _spent: Array[StringName] = []  ## buttons whose press already did something
 var _stroke := &""  ## the button drawing or rubbing now
 var _last_pixel := NOWHERE
-var _others := {}  ## ink -> [the pixel another player last used it at, until when it is shown there]
+var _others := {}  ## another player's instance id -> {ink -> their pen or eraser}
 
 
 func _ready() -> void:
@@ -85,15 +84,13 @@ func _ready() -> void:
 	# The pens and the eraser on the ledge, left to right as the player sees
 	# them (the player's right is the board's -X).
 	for i in COLORS.size():
-		var pen := _make_pen(COLORS[i])
+		var pen := _make_tool(i)
 		add_child(pen)
 		pen.transform = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.2 - i * 1.2, LEDGE_Y + 0.08, -0.3))
 		_pens.append(pen)
 		_pen_homes.append(pen.transform)
-	_eraser = Node3D.new()
+	_eraser = _make_tool(COLORS.size())
 	add_child(_eraser)
-	_box(_eraser, Vector3(0.7, 0.3, 0.18), Vector3(0, 0, -0.05), _plain(Color(0.25, 0.3, 0.45)))
-	_box(_eraser, Vector3(0.7, 0.3, 0.1), Vector3(0, 0, 0.09), _plain(Color(0.85, 0.85, 0.8)))
 	_eraser.position = Vector3(-3.0, LEDGE_Y + 0.16, -0.28)
 	_eraser_home = _eraser.transform
 
@@ -160,6 +157,8 @@ func stop_using() -> void:
 		ObjectUsable.in_use = null
 	_stroke = &""
 	_put_back()
+	if is_instance_valid(_player):
+		_player.tool = 0
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -217,11 +216,6 @@ func paint(from: Vector2i, to: Vector2i, rub := false) -> void:
 	drawing.draw(COLORS.size() if rub else color, from, to)
 
 
-## Another player has just used this ink at `pixel`.
-func used_by_other(ink: int, pixel: Vector2i) -> void:
-	_others[ink] = [pixel, Time.get_ticks_msec() + PUT_BACK_AFTER]
-
-
 func _rubbing() -> bool:
 	return has_eraser or _stroke == &"grab_right"
 
@@ -250,20 +244,24 @@ func _hits(at: Transform3D, size: Vector3, from: Vector3, dir: Vector3) -> bool:
 ## What is in hand (the eraser, while rubbing) follows the cursor.
 func _show_tool(hit: Variant) -> void:
 	_put_back()
+	_player.tool = 0
 	if hit == null:
 		return
-	_hold_to_board(COLORS.size() if _rubbing() else color, global_transform.affine_inverse() * (hit["point"] as Vector3))
+	var ink := COLORS.size() if _rubbing() else color
+	var at := global_transform.affine_inverse() * (hit["point"] as Vector3)
+	(_eraser if ink == COLORS.size() else _pens[ink]).transform = _held_to_board(ink, at)
+	_player.tool = ink + 1
+	_player.tool_at = at
 
 
-## The pen or the eraser of this ink, at a place on the front of the board.
-func _hold_to_board(ink: int, at: Vector3) -> void:
+## How the pen or the eraser of this ink is held at a place on the front of the board.
+static func _held_to_board(ink: int, at: Vector3) -> Transform3D:
 	if ink == COLORS.size():
-		_eraser.transform = Transform3D(Basis(), at + Vector3(0, 0, -0.14))
-	else:
-		# Its tip on the board, leaning out, right and down; up near the bottom,
-		# so it does not go through the ledge.
-		var out := Vector3(-0.45, lerpf(0.55, -0.55, smoothstep(-1.8, -0.8, at.y)), -0.7).normalized()
-		_pens[ink].transform = Transform3D(Basis.looking_at(-out), at + out * 0.5)
+		return Transform3D(Basis(), at + Vector3(0, 0, -0.14))
+	# Its tip on the board, leaning out, right and down; up near the bottom,
+	# so it does not go through the ledge.
+	var out := Vector3(-0.45, lerpf(0.55, -0.55, smoothstep(-1.8, -0.8, at.y)), -0.7).normalized()
+	return Transform3D(Basis.looking_at(-out), at + out * 0.5)
 
 
 func _put_back() -> void:
@@ -272,19 +270,28 @@ func _put_back() -> void:
 	_eraser.transform = _eraser_home
 
 
-## What the other players draw with. (There is one of each pen: the one in
-## this player's hand stays there.)
+## What the other players have in hand here. (Everybody has pens of their own,
+## so two can draw with the same colour; those on the ledge are this player's.)
 func _show_others() -> void:
-	if _others.is_empty():
-		return
-	if not being_used:
-		_put_back()
-	for ink: int in _others.keys():
-		if Time.get_ticks_msec() > _others[ink][1]:
-			_others.erase(ink)
-		elif not being_used or ink != (COLORS.size() if _rubbing() else color):
-			var at := (Vector2(0.5, 0.5) - Vector2(_others[ink][0]) / Vector2(PIXELS)) * BOARD
-			_hold_to_board(ink, Vector3(at.x, at.y, -THICK * 0.5))
+	for p: Player in get_tree().get_nodes_in_group("Player"):
+		if p.is_local or p.tool == 0 and not _others.has(p.get_instance_id()):
+			continue
+		var tools: Dictionary = _others.get_or_add(p.get_instance_id(), {})
+		var ink := p.tool - 1
+		if ink >= 0 and ink <= COLORS.size():
+			if not tools.has(ink):
+				tools[ink] = _make_tool(ink)
+				add_child(tools[ink])
+			var at := p.tool_at.clamp(Vector3(BOARD.x, BOARD.y, 0) * -0.5, Vector3(BOARD.x, BOARD.y, 0) * 0.5)
+			at.z = -THICK * 0.5
+			tools[ink].transform = _held_to_board(ink, at)
+		for other: int in tools:
+			tools[other].visible = other == ink
+	for id: int in _others.keys():
+		if not is_instance_id_valid(id):  # (they left)
+			for tool: Node3D in _others[id].values():
+				tool.queue_free()
+			_others.erase(id)
 
 
 ## Glides between the player's eyes and the place in front of the board.
@@ -317,6 +324,16 @@ func _clicked(action: StringName) -> bool:
 
 
 # -------------------------------------------------------------- building ----
+
+## The pen of this ink, or the eraser.
+static func _make_tool(ink: int) -> Node3D:
+	if ink < COLORS.size():
+		return _make_pen(COLORS[ink])
+	var eraser := Node3D.new()
+	_box(eraser, Vector3(0.7, 0.3, 0.18), Vector3(0, 0, -0.05), _plain(Color(0.25, 0.3, 0.45)))
+	_box(eraser, Vector3(0.7, 0.3, 0.1), Vector3(0, 0, 0.09), _plain(Color(0.85, 0.85, 0.8)))
+	return eraser
+
 
 ## A felt-tip pen along its Z axis, 1 long, the tip at -Z.
 static func _make_pen(ink: Color) -> Node3D:

@@ -12,8 +12,10 @@ extends UnityComponent
 ##   - Esc, Q or E: stop writing.
 ## (The original wanted the arm key and button held all along, and all four
 ## of Q, E and both buttons down to tear a page off.)
+## Online, the pencil of another player who writes on it is seen as well.
 
 const PENCIL_SCENE := "res://assets/Resources/prefabs/drawing/!pencil.tscn"
+const PENCIL := 99  ## Player.tool while writing (the whiteboard has the numbers from 1)
 const DRAW_RANGE := 2.0  ## DrawTexture's raycast
 const PENCIL_LEAN_UP := 50.0  ## degrees
 const PENCIL_LEAN_SIDE := 30.0
@@ -35,6 +37,7 @@ var _body: RigidBody3D
 var _drawing: DrawTexture
 var _pencil: Node3D
 var _arm: PlayerArm
+var _writer: Player  ## on this computer, while `being_used`
 var _drawing_stroke := false
 var _other_was_empty := false  ## the other hand, last frame
 var _hint: HintLine
@@ -76,6 +79,7 @@ func _process(_delta: float) -> void:
 	_spent = _spent.filter(func(a): return Input.is_action_pressed(a))
 	_arm = _body.get_meta("held_by") as PlayerArm if _body.has_meta("held_by") else null
 	if not is_instance_valid(_arm) or not _arm.player.is_local:
+		_show_other(_arm.player if is_instance_valid(_arm) else null)
 		_arm = null
 	holding_side = _arm.side if _arm else 0
 	if _arm == null:
@@ -139,17 +143,36 @@ func _under_cursor() -> Variant:
 	return _drawing.uv_on_ray(cam.project_ray_origin(mouse), cam.project_ray_normal(mouse))
 
 
-func _start_using() -> void:
-	being_used = true
-	in_use = self
-	_drawing_stroke = false
-	_arm.start_glide()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if _pencil == null and ResourceLoader.exists(PENCIL_SCENE):
+## The pencil of `player`, in another game, who holds this (or nobody does).
+func _show_other(player: Player) -> void:
+	if player and player.tool == PENCIL:
+		_show_pencil(_body.global_transform * player.tool_at.limit_length(1.0))
+	elif not being_used:
+		_put_away_pencil()
+
+
+func _show_pencil(tip: Vector3) -> void:
+	if not is_instance_valid(_pencil):
 		_pencil = (load(PENCIL_SCENE) as PackedScene).instantiate() as Node3D
 		_pencil_scale = _pencil.scale
 		spawn_in_world(_pencil)
-		_pencil.global_transform = _body.global_transform
+	_pencil.global_transform = Transform3D(_pencil_basis(), tip)
+
+
+func _put_away_pencil() -> void:
+	if is_instance_valid(_pencil):
+		_pencil.queue_free()
+	_pencil = null
+
+
+func _start_using() -> void:
+	being_used = true
+	in_use = self
+	_writer = _arm.player
+	_drawing_stroke = false
+	_arm.start_glide()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_show_pencil(_body.global_position)
 	# setObjectCollisions(false): the notepad does not knock things over
 	# while it is held up to the face.
 	_saved_layer = _body.collision_layer
@@ -166,9 +189,9 @@ func _stop_using() -> void:
 	if in_use == self:
 		in_use = null
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if is_instance_valid(_pencil):
-		_pencil.queue_free()
-	_pencil = null
+	_put_away_pencil()
+	if is_instance_valid(_writer):
+		_writer.tool = 0
 	if is_instance_valid(_body):
 		_body.collision_layer = _saved_layer
 		_body.collision_mask = _saved_mask
@@ -189,8 +212,11 @@ func use_transform() -> Transform3D:
 
 func _use() -> void:
 	var hit = _under_cursor()
-	if is_instance_valid(_pencil) and hit != null:
-		_pencil.global_transform = Transform3D(_pencil_basis(), hit["point"])
+	_writer.tool = 0
+	if hit != null:
+		_show_pencil(hit["point"])
+		_writer.tool = PENCIL
+		_writer.tool_at = _body.global_transform.affine_inverse() * (hit["point"] as Vector3)
 	if _clicked(&"left_hand") or _clicked(&"right_hand"):
 		_stop_using()
 		return

@@ -16,6 +16,7 @@ const LINES := {"bad": [30.0, 90.0, 0.04, 1.5], "awful": [80.0, 250.0, 0.1, 4.0]
 
 var failures := 0
 var port := 0
+var room := Net.USUAL_ROOM  ## how many may play
 var dir := ""
 var scenario := ""
 var pids := {}
@@ -102,7 +103,7 @@ func _look() -> Dictionary:
 func _host() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	_clear()
-	var problem := Net.of(self).host("Hosty", port, "127.0.0.1")
+	var problem := Net.of(self).host("Hosty", port, "127.0.0.1", room)
 	_check(problem == "", "hosts a game %s" % problem)
 	if line_kind != "":
 		line = BadLine.new()
