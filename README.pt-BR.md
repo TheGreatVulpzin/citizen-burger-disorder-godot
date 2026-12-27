@@ -13,7 +13,7 @@
 ![Last commit](https://img.shields.io/github/last-commit/murilopime/citizen-burger-disorder-godot)
 ![Rats: yes](https://img.shields.io/badge/rats-yes-8B5A2B)
 
-### O jogo besta de hambúrguer voltou, agora na Godot!!
+### O jogo bobo de hambúrguer voltou, agora na Godot!!
 
 Este é um port de fã do Citizen Burger Disorder (2014), da Unity 4.5 para a Godot 4.8. Você cuida de uma hamburgueria com dois braços compridos demais:
 Cozinhe, monte, sirva, brigue com os ratos, lave os pratos e, por favor, tente não botar fogo na cozinha. Jogue sozinho ou com até 8 jogadores!
@@ -26,10 +26,10 @@ Ele se baseia no [código restaurado](https://github.com/ThisIsNotAPeople/Citize
 
 - **Multiplayer mais fácil:** Como os servidores originais já eram faz tempo, agora você mesmo cria a partida, os outros digitam o endereço e pronto!
 - **Clientes e ratos mais espertos:** Eles acham o próprio caminho, então chega de andar por uns lugares estranhos do mapa.
-- **Desenhos:** Um bloco de notas com folhas que dá para desenhar e arrancar, e também um quadro branco bem legal. Todo mundo vê o que você desenha (foi mal).
-- **Um espelho:** É, agora dá para ver o seu personagem na pia da cozinha!!
+- **Desenhos:** Um bloco de notas com folhas que dá para desenhar e arrancar, e também um quadro branco muitooo legal. Todo mundo vê o que você desenha (foi mal).
+- **Um espelho:** Yup, agora dá para ver o seu personagem na pia da cozinha!!
 
-Quer a lista completa? Veja o [log de atualização](CHANGELOG.md).
+Quer ver a lista completa? Veja o [log de atualização](CHANGELOG.md).
 
 <!-- Imagem: docs/images/whiteboard.png, alt "Um desenho no quadro branco" -->
 
@@ -68,7 +68,7 @@ Quer saber os outros controles? Veja em [Como Jogar](docs/how-to-play.md) (em in
 
 ## Desenvolvimento
 
-Esses documentos estão em inglês.
+Lembrando que esses documentos estão em inglês.
 
 - [Como Compilar](docs/development.md): Abra `godot/project.godot` na Godot 4.8 e aperte F5, ou gere o `.exe`.
 - [Como Portar um Script](docs/porting.md): O conversor da Unity e os scripts.
@@ -81,7 +81,7 @@ Esses documentos estão em inglês.
 | Projeto | Descrição |
 | --- | --- |
 | [Citizen Burger Disorder](https://github.com/ThisIsNotAPeople/Citizen-Burger-Disorder) | O código da Unity restaurado, por Ninter, Stepan-Main e DarKer. Este port existe por causa dele. |
-| [Citizen Burger Disorder Open](https://github.com/Kritz7/Citizen-Burger-Disorder-Open) | O código original, liberado pelo próprio Kritz, sem alguns scripts de rede. |
+| [Citizen Burger Disorder Open](https://github.com/Kritz7/Citizen-Burger-Disorder-Open) | O código original, liberado pelo próprio Kritz. |
 | [Citizen Burger Disorder (Reverse Engineered)](https://gamejolt.com/games/citizen-burger-disorder-reverse-engineered/471596) | A página deles no Game Jolt. |
 
 ## Licença
