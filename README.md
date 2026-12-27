@@ -39,7 +39,7 @@ Want the full list? Check the [update log](CHANGELOG.md).
 
 1. Download the latest `CitizenBurgerDisorder.exe` from [Releases](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest).
 2. Open it. There is nothing else necessary to install.
-3. If Windows for some reason complains, click **More info** and then **Run anyway**. The game is not signed, because it is really [expensive](https://my-ssl.com/learn/code-signing-certificate-price).
+3. If Windows for some reason complains, click **More info** and then **Run anyway**. The game is not signed, because it is really expensive.
 4. Click **Play**.
 
 The controls are pretty weird, so here are the basics:
