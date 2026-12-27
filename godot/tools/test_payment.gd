@@ -64,7 +64,7 @@ func judge() -> void:
 	_is("Family", BurgerMenu.RECIPES["Citizen"], "BAD", 4, "", "a Citizen")
 
 	var more := [T.PATTY, T.CHEESE, T.LETTUCE, T.TOMATO, T.BACON]
-	for size in [[9, "WRONG!", 0], [10, "BIG BURGER!", 12], [15, "BIG BURGER!", 12], [16, "GIANT BURGER!", 16], [24, "GIANT BURGER!", 16], [25, "MONSTER BURGER!", 32], [40, "MONSTER BURGER!", 32]]:
+	for size in [[9, "WRONG!", 0], [10, "BIG BURGER!", 12], [15, "BIG BURGER!", 12], [16, "GIANT BURGER!", 16], [24, "GIANT BURGER!", 16], [25, "CRAZY HAMBURGER!", 32], [40, "CRAZY HAMBURGER!", 32]]:
 		var parts := [T.PATTY, T.CHEESE, T.LETTUCE]
 		while parts.size() < size[0]:
 			parts.append(more[parts.size() % 5])
@@ -72,8 +72,8 @@ func judge() -> void:
 	var family: Array = (BurgerMenu.RECIPES["Family"] as Array).slice(0, -1)
 	while family.size() < 25:
 		family.append(more[family.size() % 5])
-	_is("Family", family, "MONSTER BURGER!", 72, "", "25 layers")
-	_is("Family", family + [[T.PATTY, 0.0]], "MONSTER BURGER!", 54, "RAW MEAT", "25 layers and a raw patty")
+	_is("Family", family, "CRAZY HAMBURGER!", 72, "", "25 layers")
+	_is("Family", family + [[T.PATTY, 0.0]], "CRAZY HAMBURGER!", 54, "RAW MEAT", "25 layers and a raw patty")
 	var bacon := []
 	bacon.resize(25)
 	bacon.fill(T.BACON)
@@ -87,7 +87,7 @@ func judge() -> void:
 	_is("Citizen", [T.PATTY, T.CHEESE, T.LETTUCE, T.RAT], "MYSTERY MEAT!", 16, "", "a rat on top")
 	_is("Citizen", [[T.RAT, 1.0, 1.0], T.CHEESE, T.LETTUCE], "BAD", 2, "BURNT MEAT", "a burnt rat", INF, true)
 	_is("Citizen", [T.RAT], "BAD", 2, "", "only a rat", INF, true)
-	_is("Family", family + [T.RAT], "THE RAT KING APPROVES!", 72, "", "a monster with a rat", INF, true)
+	_is("Family", family + [T.RAT], "THE RAT KING APPROVES!", 72, "", "a crazy one with a rat", INF, true)
 
 
 ## Judges a burger of `parts` (type, or [type, how cooked, how burnt]). Meat is

@@ -35,7 +35,7 @@ const BONUS := 2  ## dollars, for a perfect one: when quick, and when stacked as
 
 ## With the order in it and this many layers (without the outer buns), what
 ## else is in it makes it worth more: [layers, times the price, what it is called].
-const SIZES := [[25, 4.0, "MONSTER BURGER!"], [16, 2.0, "GIANT BURGER!"], [10, 1.5, "BIG BURGER!"]]
+const SIZES := [[25, 4.0, "CRAZY HAMBURGER!"], [16, 2.0, "GIANT BURGER!"], [10, 1.5, "BIG BURGER!"]]
 
 ## A secret: customers love a roast rat. (Raw, they do not pay.)
 const RAT_KING_PAYS := 50  ## at least, for the first of the day
