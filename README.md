@@ -57,7 +57,7 @@ The arm points a bit above where you look, so look down to reach the food on the
 
 ### Or Play with Friends?
 
-1. Everybody downloads the latest version from `CitizenBurgerDisorder.exe` from [Releases](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest).
+1. Everybody downloads the latest version of `CitizenBurgerDisorder.exe` from [Releases](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest).
 2. The host clicks **Multiplayer**, sets the number of players and clicks **Host a Game**.
 3. The host presses Esc in the game and sends the address to the others.
 4. The others click **Multiplayer**, type the address and click **Join**.
@@ -84,9 +84,11 @@ Want to know other controls? Check them on [How to Play](docs/how-to-play.md).
 
 ## License
 
-This port is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
+The code of this port is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
 
 The original game was released by Kritz under [CC0](https://github.com/Kritz7/Citizen-Burger-Disorder-Open/blob/main/LICENSE), and the [Godot AI](https://github.com/hi-godot/godot-ai) plugin in `godot/addons/godot_ai/` is under the MIT license.
+
+The Eras fonts and the music are not ours, and our license does not cover them.
 
 ## Disclaimer
 

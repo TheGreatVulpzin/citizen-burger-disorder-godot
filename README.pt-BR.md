@@ -86,9 +86,11 @@ Lembrando que esses documentos estão em inglês.
 
 ## Licença
 
-Este port está licenciado sob a GNU General Public License v3.0. Veja [LICENSE](LICENSE) para detalhes.
+O código deste port está licenciado sob a GNU General Public License v3.0. Veja [LICENSE](LICENSE) para detalhes.
 
 O jogo original foi liberado pelo Kritz em [CC0](https://github.com/Kritz7/Citizen-Burger-Disorder-Open/blob/main/LICENSE), e o plugin [Godot AI](https://github.com/hi-godot/godot-ai), em `godot/addons/godot_ai/`, usa a licença MIT.
+
+As fontes Eras e a música não são nossas, e nossa licença não cobre esses arquivos.
 
 ## Aviso
 
