@@ -2,16 +2,27 @@ class_name Table
 extends UnityComponent
 ## Port of Table.cs: one table mat (a "Table"-tagged trigger). The customer
 ## sitting at its seat orders a burger, shown in a speech bubble; a plate with
-## a burger put down on the mat is eaten, scored and paid for with tips.
+## a burger put down on the mat is eaten and paid for with notes thrown on the
+## table (BurgerMenu.judge), and what the customer thinks of it shows over it.
 
 const SPEECH_BUBBLE := "res://assets/Resources/prefabs/misc/!speechbubble.tscn"
-const TIP := "res://assets/Resources/prefabs/objects/tip.tscn"
 const BUBBLE_VIEW_DISTANCE := 15.0
 const PLATE_DIRT_AFTER_MEAL := 1.0
+const REACTION_LASTS := 5.0  ## seconds
+const REACTION_HEIGHT := 2.4  ## over the mat
+const REACTION_COLORS := {
+	BurgerMenu.Grade.WRONG: Color(1.0, 0.3, 0.25),
+	BurgerMenu.Grade.BAD: Color(1.0, 0.62, 0.2),
+	BurgerMenu.Grade.GOOD: Color(0.95, 0.95, 0.85),
+	BurgerMenu.Grade.PERFECT: Color(0.45, 1.0, 0.4),
+}
+const SPECIAL_COLOR := Color(1.0, 0.82, 0.2)
 
-## Fired when a customer is served: order name, whether it matched the
-## recipe exactly, and the score.
-signal served(order: String, exact: bool, points: float)
+## Fired when a customer is served.
+signal served(order: String, verdict: BurgerMenu.Verdict)
+
+## The day (TimeOfDay.day) that has had its first roast rat.
+static var _rat_king_day := 0
 
 var table_number := 0
 var food_order: Array[String] = []
@@ -20,12 +31,17 @@ var my_table_node: TableNodes
 
 var _area: Area3D
 var _bubble: Node3D
+var _waited := 0.0  ## since the order, in seconds
+var _reaction: Reaction
+var _reacting := ["", Color.WHITE]  ## what _reaction says, and its colour
+var _reaction_left := 0.0
 
 
 func _ready() -> void:
 	table_number = int(field("tableNumber", 0))
 	add_to_group("table_seat")  # the kitchen monitor lists the orders
 	_area = trigger_area()
+	_rat_king_day = 0
 
 
 func is_for_show() -> bool:
@@ -33,15 +49,15 @@ func is_for_show() -> bool:
 
 
 func look() -> Variant:
-	return food_order.duplicate()
+	return [food_order.duplicate(), _reacting]
 
 
 func show_look(what: Variant) -> void:
-	if what == food_order:
-		return
-	clear_order()
-	food_order.assign(what)
-	_create_bubble()
+	if what[0] != food_order:
+		clear_order()
+		food_order.assign(what[0])
+		_create_bubble()
+	_show_reaction(what[1])
 
 
 func _up() -> Vector3:
@@ -49,8 +65,13 @@ func _up() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	if _reaction_left > 0.0:
+		_reaction_left -= delta
+		if _reaction_left <= 0.0:
+			_show_reaction(["", Color.WHITE])
 	if food_order.is_empty():
 		return
+	_waited += delta
 	_update_bubble(delta)
 	if Net.is_guest():
 		return  # (what is eaten is up to the host's game)
@@ -81,6 +102,7 @@ func _update_bubble(delta: float) -> void:
 func generate_food_order() -> void:
 	food_order.clear()
 	food_order.append(BurgerMenu.random_order())
+	_waited = 0.0
 	print_debug("table %d orders %s" % [table_number, food_order[0]])
 	# TODO(phase 5): Computer.AddFoodToTable (the order list on the monitor).
 	_create_bubble()
@@ -118,14 +140,14 @@ func _destroy_bubble() -> void:
 func _serve(plate_body: RigidBody3D, plate: Plate) -> void:
 	var burger: Food = plate.food_on_plate[0]
 	var order := food_order[0]
-	var exact := BurgerMenu.matches(order, burger)
-	var points := BurgerMenu.score(order, burger)
-	print_debug("table %d served %s: exact=%s score=%s/%s" % [table_number, order, exact, points, BurgerMenu.MAX_SCORE.get(order, 0)])
-	var tips := roundf(points * 1.3) * 0.5
-	if randf() > 0.8:
-		tips += 1.0
-	_spawn_money(roundi(tips))
-	served.emit(order, exact, points)
+	var verdict := BurgerMenu.judge(order, burger, _waited, _rat_king_day != TimeOfDay.day)
+	if verdict.from_rat_king:
+		_rat_king_day = TimeOfDay.day
+	print_debug("table %d served %s after %.0f s: %s" % [table_number, order, _waited, str(verdict).replace("\n", ", ")])
+	_spawn_money(verdict.pay)
+	_show_reaction([str(verdict), SPECIAL_COLOR if verdict.is_special and verdict.pay > 0 else REACTION_COLORS[verdict.grade]])
+	_reaction_left = REACTION_LASTS
+	served.emit(order, verdict)
 
 	var npc := npc_at_table
 	npc.set_wants(NPC.Wants.TO_LEAVE)
@@ -142,13 +164,28 @@ func _serve(plate_body: RigidBody3D, plate: Plate) -> void:
 	npc_at_table = null
 
 
-## Table.SpawnMoney: 2..max+1 tips thrown towards the counter side.
-func _spawn_money(max_money: int) -> void:
-	var scene := load(TIP) as PackedScene
-	var n := randi_range(1, maxi(max_money, 1))
+## Shows `what` ([text, colour]) over the mat, or nothing any more.
+func _show_reaction(what: Array) -> void:
+	if what == _reacting:
+		return
+	_reacting = what
+	if is_instance_valid(_reaction):
+		_reaction.go_away()
+	_reaction = null
+	if what[0] == "":
+		return
+	_reaction = Reaction.make(what[0], what[1])
+	spawn_in_world(_reaction)
+	_reaction.global_position = game_object().global_position + _up() * REACTION_HEIGHT
+	_reaction.pop_up()
+
+
+## Table.SpawnMoney: as few notes as make up `dollars`, thrown towards the
+## counter side.
+func _spawn_money(dollars: int) -> void:
 	var npc_basis := npc_at_table.body.global_basis if npc_at_table else Basis()
-	for i in n + 1:
-		var tip := scene.instantiate() as RigidBody3D
+	for note in CashRegister.notes_for(dollars):
+		var tip := (load(note) as PackedScene).instantiate() as RigidBody3D
 		tip.name = "Tip"
 		spawn_in_world(tip)
 		tip.global_position = game_object().global_position + _up() * 1.5

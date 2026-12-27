@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/Resources/prefabs/objects/tip.tscn" id="1_tip"]
+[ext_resource type="FontFile" path="res://assets/Resources/text/ERASBD.ttf" id="2_bold"]
+
+[sub_resource type="StandardMaterial3D" id="Paper"]
+albedo_color = Color(1, 0.76, 0.12, 1)
+metallic = 0.3
+roughness = 0.35
+emission_enabled = true
+emission = Color(0.45, 0.3, 0.02, 1)
+
+[node name="Tip" instance=ExtResource("1_tip")]
+
+[node name="Mesh" parent="_Scaled" index="0"]
+surface_material_override/0 = SubResource("Paper")
+
+[node name="Top" type="Label3D" parent="."]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0.13, 0)
+pixel_size = 0.008
+text = "$50"
+font = ExtResource("2_bold")
+font_size = 80
+outline_size = 12
+
+[node name="Bottom" type="Label3D" parent="."]
+transform = Transform3D(0, -1, 0, 0, 0, -1, 1, 0, 0, 0, -0.13, 0)
+pixel_size = 0.008
+text = "$50"
+font = ExtResource("2_bold")
+font_size = 80
+outline_size = 12

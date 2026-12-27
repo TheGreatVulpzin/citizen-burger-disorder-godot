@@ -6,8 +6,11 @@ extends "res://tools/test_net_kitchen.gd"
 ##     day are the same, also for who comes later;
 ##   rats: a rat runs smoothly to food on the floor and off with it, for
 ##     everybody; a guest cannot take the food from it, but can pick up the
-##     rat, which lets go of the food then.
-## usage: godot --headless --path . --script res://tools/test_net_people.gd -- <eat|rats>
+##     rat, which lets go of the food then;
+##   pay: what a customer says about a burger shows for everybody, and is gone
+##     for who comes later; the notes are the same, and count when a guest lets
+##     go of one inside the register.
+## usage: godot --headless --path . --script res://tools/test_net_people.gd -- <eat|rats|pay>
 ## (about 50 s each; they can run at the same time)
 
 var _followed := 0  ## guest: the thing whose steps are written down
@@ -15,7 +18,7 @@ var _steps: Array = []
 
 
 func _scenarios() -> Dictionary:
-	return {"eat": 25131, "rats": 25133}
+	return {"eat": 25131, "rats": 25133, "pay": 25135}
 
 
 func eat() -> void:
@@ -78,7 +81,7 @@ func eat() -> void:
 	_tell("Ann", "_stand", [mat + Vector3(0, 2, 5)])
 	await _wait(0.8)
 	var served := [false]
-	table.served.connect(func(_o, _e, _p): served[0] = true)
+	table.served.connect(func(_o, _v): served[0] = true)
 	_tell("Ann", "_put_down", [mat + Vector3.UP * 0.3])
 	await _until(func(): return served[0], 4.0)
 	_check(served[0], "Ann serves them")
@@ -143,6 +146,85 @@ func rats() -> void:
 	_check_logs()
 
 
+func pay() -> void:
+	await _everybody(["Ann", "Bob"])
+	var spawner: SpawnNPC = current_scene.level.find_children("SpawnNPC", "Node", true, false)[0]
+	var till: CashRegister = current_scene.level.find_children("CashRegister", "Node", true, false)[0]
+	var plates: Array = current_scene.level.find_children("Plate*", "RigidBody3D", true, false)
+	for other in current_scene.level.find_children("SpawnNPC", "Node", true, false):
+		other.set_physics_process(false)  # (nobody else walks by)
+	for burger in [["Citizen", ["patty"], "BAD $2\nNO CHEESE"], ["Citizen", ["rat", "cheese", "lettuce"], "THE RAT KING APPROVES! $50"]]:
+		var npc := spawner.spawn_npc(NPC.Wants.TO_FIND_SEAT, 1)
+		NPC.npcs_waiting += 1
+		await _until(func(): return npc.target_seat != null, 5.0)
+		npc._sit()
+		var table := npc.target_seat.get_table()
+		table.food_order.assign([burger[0]])
+		var bun := _put("bun-bottom", ON_FLOOR)
+		for food in burger[1] + ["bun-top"]:
+			var body := _put(food, ON_FLOOR + Vector3.UP) if food != "rat" else _put_rat()
+			Food.of(body).cooked = 1.0 if food in ["patty", "rat"] else 0.0
+			BurgerStacking.of(bun)._add(body)
+		BurgerStacking.of(bun).complete = true
+		var plate: RigidBody3D = plates.pop_back()
+		plate.global_transform = Transform3D(Basis(), ON_FLOOR + Vector3(3, 0, 0))
+		bun.global_position = plate.global_position + Vector3.UP * 0.4
+		Plate.of(plate)._serve(bun)
+		await _wait(0.5)
+		plate.global_position = table.trigger_area().global_position + Vector3.UP * 0.3
+		plate.linear_velocity = Vector3.ZERO
+		await _until(func(): return not _said().is_empty(), 3.0)
+		_check(_said() == [burger[2]], "the customer says %s" % str(_said()).c_escape())
+		await _until(func(): return ["Ann", "Bob"].all(func(who): return _seen(who)["said"] == _said()), 1.5)
+		for who in ["Ann", "Bob"]:
+			_check(_seen(who)["said"] == [burger[2]], "%s reads the same %s" % [who, str(_seen(who)["said"]).c_escape()])
+		npc.body.queue_free()
+		if burger[1][0] != "rat":
+			await _until(func(): return _said().is_empty(), Table.REACTION_LASTS + 1.0)
+	await _same(["Ann", "Bob"], "the notes")
+	await _until(func(): return _said().is_empty(), Table.REACTION_LASTS + 1.0)
+	_start("Cat")
+	await _until(func(): return _seen("Cat").get("synced", false), 15.0)
+	await _until(func(): return ["Ann", "Bob"].all(func(who): return _seen(who)["said"].is_empty()), 2.0)
+	for who in ["Ann", "Bob", "Cat"]:
+		_check(_seen(who)["said"].is_empty(), "nothing is left of it for %s" % who)
+	await _same_looks(["Ann", "Bob", "Cat"], "after the meal")
+	await _same(["Ann", "Bob", "Cat"], "and the notes for who came later")
+
+	# Ann takes the golden one to the register, and lets go with her hand in it.
+	var gold: RigidBody3D = current_scene.find_children("Tip*", "RigidBody3D", true, false).filter(func(b): return CashRegister.NOTES.get(b.scene_file_path) == 50)[0]
+	var money := till.money
+	_tell("Ann", "_stand", [gold.global_position + Vector3(0, 2, 4)])
+	await _wait(0.5)
+	_tell("Ann", "_take", [SharedWorld.thing_of(gold)])
+	await _until(func(): return gold.has_meta("held_by"), 3.0)
+	_check(gold.has_meta("held_by"), "Ann takes the golden note")
+	var at := till.trigger_area().global_position
+	_tell("Ann", "_stand", [at + Vector3(0, 2, 5)])
+	await _wait(0.8)
+	_check(till.money == money, "it does not count while she has it")
+	_tell("Ann", "_put_down", [at])
+	await _until(func(): return till.money != money, 4.0)
+	_check(till.money == money + 50.0, "and does when she lets go: $%d" % till.money)
+	await _until(func(): return _seen("Bob")["display"] == "$%d" % int(till.money), 2.0)
+	_check(_seen("Bob")["display"] == "$%d" % int(till.money), "Bob reads %s" % _seen("Bob")["display"])
+	await _same(["Ann", "Bob", "Cat"], "without the note")
+	_check_logs()
+
+
+func _put_rat() -> RigidBody3D:
+	var body: RigidBody3D = load("res://assets/Resources/prefabs/npc/rat.tscn").instantiate()
+	current_scene.add_child(body, true)
+	body.global_position = ON_FLOOR + Vector3.UP
+	Rat.of(body).drown()
+	return body
+
+
+## What customers are saying about their burgers.
+func _said() -> Array:
+	return current_scene.find_children("*", "Label3D", true, false).filter(func(l): return l is Reaction and l.modulate.a == 1.0).map(func(l): return l.text)
+
+
 ## The guests see `count` people: where they are (walking, a moment behind),
 ## and looking the same.
 func _people(names: Array, count: int, when: String, apart := 3.0) -> void:
@@ -191,7 +273,7 @@ func _follow(id: int) -> void:
 
 func _look() -> Dictionary:
 	var out := super()
-	out.merge({"people": {}, "steps": _steps, "layers": {}, "clock": [0.0, 0.0]})
+	out.merge({"people": {}, "steps": _steps, "layers": {}, "clock": [0.0, 0.0], "said": _said() if current_scene else []})
 	if TimeOfDay.instance:
 		out["clock"] = [TimeOfDay.current_time, TimeOfDay.instance._env.background_energy_multiplier]
 	if SharedWorld.me == null:

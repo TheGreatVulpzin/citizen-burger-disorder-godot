@@ -26,7 +26,7 @@ func _init() -> void:
 	Engine.time_scale = SPEED
 	for t in game.find_children("Table", "Node", true, false):
 		if t is Table:
-			(t as Table).served.connect(func(_o, _e, _p): pass)
+			(t as Table).served.connect(func(_o, _v): pass)
 	var last_hour := -1
 	var taken := {}
 	while TimeOfDay.current_time < 21.9:

@@ -2,6 +2,30 @@
 
 *(English below.)*
 
+## Próxima versão
+
+**Todos que jogam juntos vão precisar baixar esta versão**: ela não entra em
+partidas da 0.8.0, nem a 0.8.0 nas dela.
+
+### Novidades
+
+- **Pagamento novo.** Cada pedido tem um preço, e o cliente paga pelo que recebeu,
+  não mais por sorte: PERFECT paga tudo, GOOD 75%, BAD 25% e WRONG nada. Um
+  hambúrguer sem carne, ou com menos da metade do pedido, não vale nada.
+  - Citizen $8, Worker e President $12, Mayor e Boss $14, Family $18.
+  - Um PERFECT ganha +$2 se vier em até 90 segundos e +$2 se estiver montado na
+    ordem da figura.
+- **O cliente diz o que achou.** A nota, o valor e o motivo aparecem em cima da mesa,
+  como "BAD $2 - RAW MEAT".
+- **Hambúrgueres gigantes.** Com o pedido certo lá dentro, 10 camadas pagam uma vez
+  e meia o preço, 16 pagam o dobro e 25 pagam quatro vezes.
+- **Notas de $10 e $50**, além das de $2: menos viagens até o caixa.
+- **Um segredo** na cozinha, para quem gosta de ingredientes diferentes.
+
+### Correções
+
+- O caixa também conta a nota que é solta com a mão lá dentro.
+
 ## 0.8.0 (26/12/2026)
 
 **Todos que jogam juntos precisam baixar esta versão**: ela não entra em
@@ -41,6 +65,31 @@ A primeira versão para baixar: o jogo inteiro, sozinho ou com até 4 jogadores.
 ---
 
 # Update log
+
+## Next version
+
+**Everybody who plays together will have to download this version**: it cannot join
+games of 0.8.0, nor 0.8.0 its games.
+
+### New
+
+- **A new way to pay.** Each order has a price, and customers pay for what they
+  get, no longer by chance: PERFECT pays all of it, GOOD 75%, BAD 25% and WRONG
+  nothing. A burger without meat, or with less than half of the order, is worth
+  nothing.
+  - Citizen $8, Worker and President $12, Mayor and Boss $14, Family $18.
+  - A PERFECT one gets +$2 when it comes within 90 seconds, and +$2 when it is
+    stacked as in the picture.
+- **Customers say what they think.** The verdict, the money and the reason show over
+  the table, like "BAD $2 - RAW MEAT".
+- **Giant burgers.** With the order in it, 10 layers pay one and a half times the
+  price, 16 pay double and 25 pay four times.
+- **Notes of $10 and $50** beside those of $2: fewer walks to the register.
+- **A secret** in the kitchen, for those who like unusual ingredients.
+
+### Fixed
+
+- The register also counts a note that is let go with the hand inside it.
 
 ## 0.8.0 (2026-12-26)
 

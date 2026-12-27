@@ -41,6 +41,8 @@ const SPAWN_MULTIPLIERS: Array[float] = [0.5, 1.0, 1.2, 0.5, 2.0, 0.9, 1.5, 1.0]
 static var instance: TimeOfDay
 ## TimeOfDay.currentTimeOfDay: hours, e.g. 13.5 = 13:30.
 static var current_time := START_HOUR
+## Goes up at every opening. (Only right in the host's game.)
+static var day := 1
 
 var _elapsed := 0.0
 var _env: Environment
@@ -70,6 +72,7 @@ func show_look(what: Variant) -> void:
 func _ready() -> void:
 	instance = self
 	current_time = START_HOUR
+	day = 1
 	var root := _world_root()
 	var we := root.find_child("WorldEnvironment", true, false) as WorldEnvironment
 	if we and we.environment:
@@ -103,6 +106,7 @@ func _process(delta: float) -> void:
 	if current_time >= END_HOUR:
 		_elapsed = 0.0
 		current_time = START_HOUR
+		day += 1
 	_apply()
 
 
