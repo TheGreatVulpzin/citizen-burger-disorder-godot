@@ -12,23 +12,21 @@
 ![Last commit](https://img.shields.io/github/last-commit/murilopime/citizen-burger-disorder-godot)
 ![Rats: yes](https://img.shields.io/badge/rats-yes-8B5A2B)
 
-### The burger game with the stretchy arms is back, now in Godot!!
+### The silly burger game is back, now in Godot!!
 
-This is a fan port of Citizen Burger Disorder (2014) from Unity 4.5 to Godot 4.8. You run a burger restaurant with two very long arms: cook, stack, serve, wash the plates and try not to set the kitchen on fire. Alone or with up to 8 players!
+This is a fan port of Citizen Burger Disorder (2014) from Unity 4.5 to Godot 4.8. You run a burger restaurant with two very long arms:
+Cook, stack, serve, fight the rats, wash the plates and please, try not to set the kitchen on fire. Play this Alone or up to 8 players!
 
 <!-- GIF: docs/images/gameplay.gif, alt "Stacking a burger and serving it" -->
 
-It is based on the [restored source](https://github.com/ThisIsNotAPeople/Citizen-Burger-Disorder) of the original game.
+It is based on the [restored source](https://github.com/ThisIsNotAPeople/Citizen-Burger-Disorder) of the original game and also the [almost original source](https://github.com/Kritz7/Citizen-Burger-Disorder-Open/tree/main).
 
 ## What's Different?
 
-- **Multiplayer without a server:** The original servers are long gone. Now one player hosts, the others type the address and that's it. With chat, kick and ban!
-- **Smarter customers and rats:** They find their own way now, so no more walking through the front windows.
-- **A real sun:** It crosses the sky during the day, and the light and the shadows go with it.
-- **Stuff to draw on:** A notepad with pages you can tear off, and a whiteboard with four pens. Everybody sees what you draw (sorry).
-- **A mirror over the sink:** The only place where you see your own character, with the uniform and the name badge.
-- **Solid walls:** Your hands stop at walls and counters, and food no longer gets stuck inside them.
-- **Fair pay (next version):** Customers pay for how good the burger is, not by luck. Giant burgers pay a lot more!
+- **Easier Multiplayer:** Since the original servers are long gone. Now you can host, while the others type the address and that's it!
+- **Smarter customers and rats:** They find their own way now, so no more strange pathfinding through the map.
+- **Cool Drawing:** A notepad with pages you can draw and tear off, and also a cool whiteboard. Everybody sees what you draw (sorry).
+- **A mirror:** Yeah, now you can see your character on the kitchen sink!!
 
 Want the full list? Check the [update log](CHANGELOG.md).
 
@@ -38,37 +36,38 @@ Want the full list? Check the [update log](CHANGELOG.md).
 
 ### Just Want to Play?
 
-1. Download `CitizenBurgerDisorder.exe` from [Releases](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest).
-2. Open it. There is nothing to install.
-3. If Windows complains, click **More info** and then **Run anyway**. The game is not signed.
+1. Download the latest`CitizenBurgerDisorder.exe` from [Releases](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest).
+2. Open it. There is nothing else necessary to install.
+3. If Windows for some reason complains, click **More info** and then **Run anyway**. The game is not signed, because it is really [expensive](https://my-ssl.com/learn/code-signing-certificate-price).
 4. Click **Play**.
 
-The controls are weird on purpose, so here are the basics:
+The controls are pretty weird, so here are the basics:
 
-| Key | What it does |
+| Keybind | What it f'ing does |
 | --- | --- |
-| WASD | Walk (hold Shift to run). |
+| WASD | Walk (Hold Shift to run). |
 | Hold Q / E | Stretch out the left / right arm. |
-| Left / right mouse button | Grab with that hand. Let go to drop. |
-| Esc | Pause menu. The game does not stop! |
+| Left / Right Mouse Button | Hold to grab with that hand. |
+| Esc | Pause Menu. The game does not really pause, so be careful! |
 
+To pick something you first stretch the arm and grab, for example: Q+Left Mouse Button or E+Right Mouse Button
 The arm points a bit above where you look, so look down to reach the food on the counter.
 
 ### Or Play with Friends?
 
-1. Everybody downloads the same version.
+1. Everybody downloads the latest version from `CitizenBurgerDisorder.exe` from [Releases](https://github.com/murilopime/citizen-burger-disorder-godot/releases/latest)..
 2. The host clicks **Multiplayer**, sets the number of players and clicks **Host a Game**.
 3. The host presses Esc in the game and sends the address to the others.
 4. The others click **Multiplayer**, type the address and click **Join**.
 
-Does it not connect? Open the UDP port 25001 in the firewall and in the router of the host, or put everybody on Radmin VPN or Hamachi.
+Does it not connect? Open the UDP port 25001 in the firewall and in the router of the host, if you can't portforward, use on Radmin VPN or Hamachi.
 
-The other controls, the fire extinguisher and the Debug Mode are in [How to Play](docs/how-to-play.md).
+Want to know other controls? Check them on [How to Play](docs/how-to-play.md).
 
 ## Development
 
-- [How to Build](docs/development.md): open `godot/project.godot` in Godot 4.8 and press F5, or make the `.exe`.
-- [How to Port a Script](docs/porting.md): the Unity converter and the scripts.
+- [How to Build](docs/development.md): Open `godot/project.godot` in Godot 4.8 and press F5, or make the `.exe`.
+- [How to Port a Script](docs/porting.md): The Unity converter and the scripts.
 - [How to Test](docs/testing.md)
 - [Project State](docs/progress.md)
 - [Update Log](CHANGELOG.md)
