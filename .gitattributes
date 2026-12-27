@@ -2,6 +2,7 @@
 * text=auto eol=lf
 godot/addons/** -text
 *.png binary
+*.ico binary
 *.ogg binary
 *.ttf binary
 *.otf binary

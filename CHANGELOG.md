@@ -21,6 +21,7 @@ partidas da 0.8.0, nem a 0.8.0 nas dela.
   e meia o preço, 16 pagam o dobro e 25 pagam quatro vezes.
 - **Notas de $10 e $50**, além das de $2: menos viagens até o caixa.
 - **Um segredo** na cozinha, para quem gosta de ingredientes diferentes.
+- **Ícone novo**: o hambúrguer do Citizen Burger Disorder no lugar do símbolo do Godot.
 
 ### Correções
 
@@ -86,6 +87,7 @@ games of 0.8.0, nor 0.8.0 its games.
   price, 16 pay double and 25 pay four times.
 - **Notes of $10 and $50** beside those of $2: fewer walks to the register.
 - **A secret** in the kitchen, for those who like unusual ingredients.
+- **A new icon**: the Citizen Burger Disorder burger instead of the Godot symbol.
 
 ### Fixed
 
