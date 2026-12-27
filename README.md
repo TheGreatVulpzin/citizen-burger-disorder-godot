@@ -72,14 +72,14 @@ Want to know other controls? Check them on [How to Play](docs/how-to-play.md).
 - [How to Port a Script](docs/porting.md): The Unity converter and the scripts.
 - [How to Test](docs/testing.md)
 - [Project State](docs/progress.md)
-- [Update Log](CHANGELOG.md)
+- [Change Log](CHANGELOG.md)
 
 ## Related Projects
 
 | Project | Description |
 | --- | --- |
 | [Citizen Burger Disorder](https://github.com/ThisIsNotAPeople/Citizen-Burger-Disorder) | The restored Unity source, by Ninter, Stepan-Main and DarKer. This port exists because of it. |
-| [Citizen Burger Disorder Open](https://github.com/Kritz7/Citizen-Burger-Disorder-Open) | The original source, released by Kritz himself, without some networking scripts. |
+| [Citizen Burger Disorder Open](https://github.com/Kritz7/Citizen-Burger-Disorder-Open) | The original source, released by Kritz himself. |
 | [Citizen Burger Disorder (Reverse Engineered)](https://gamejolt.com/games/citizen-burger-disorder-reverse-engineered/471596) | Their page on Game Jolt. |
 
 ## License
